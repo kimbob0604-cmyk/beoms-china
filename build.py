@@ -199,6 +199,9 @@ def main():
     price = build_price(S, M)
     dump('hog.json', {'built': now, **hog})
     dump('price.json', {'built': now, **price})
+    import build2
+    B = build2.build(S, M, dump, now)          # 성장·신용·부동산·대외·시장
+    g, cr, pr = B['growth'], B['credit'], B['property']
     # 오늘: 다섯 줄 (1단계는 돼지·물가·시장, 나머지는 자리만)
     st = hog['ratio']['stage']
     far = hog['fut']['far']
@@ -208,10 +211,14 @@ def main():
                  + (f" · 선물 {far['m'][2:].replace('-', '/')}월물 {far['c'] / 1000:.1f}위안 (현물 대비 {(far['c'] / 1000 / hog['spot']['last'] - 1) * 100:+.0f}%)" if far else '')},
         {'k': '물가', 'tab': 'price.html', 'tone': 'down' if price['cpi']['last'] is not None and price['cpi']['last'] < 1 else '',
          'text': f"CPI {price['cpi']['last']:+.1f}% · PPI {price['ppi']['last']:+.1f}% · 디플레이터 {price['defl']['last']:+.2f}%p · 돼지고기 CPI {price['pork']['last']:+.1f}%"},
-        {'k': '시장', 'tab': 'hog.html#stocks', 'tone': '',
-         'text': ' · '.join(f"{v['name'].split(' (')[0]} {v['c1m']:+.0f}% (1개월)" for k, v in hog['stocks'].items() if k in ('csi300', 'muyuan') and v['c1m'] is not None)},
-        {'k': '성장', 'tab': '', 'tone': 'muted', 'text': '2단계에서 — 자체 활동지수(산업생산·전력·소매·고정투자·수출·철도화물)'},
-        {'k': '신용·부동산', 'tab': '', 'tone': 'muted', 'text': '2단계에서 — 신용 임펄스 직접 계산, 70도시 주택가격·판매'},
+        {'k': '성장', 'tab': 'growth.html', 'tone': 'down' if g['act']['last3'] is not None and g['act']['last3'] < -0.5 else 'up' if g['act']['last3'] and g['act']['last3'] > 0.5 else '',
+         'text': f"자체 활동지수 {g['act']['last3']:+.2f} (3개월 평균, 0 = 2010년대 평균 속도) · 3개월 전 {g['act']['prev3']:+.2f} · " + ' · '.join(f"{x['name']} {x['last']:+.1f}" for x in g['comp'][:4])},
+        {'k': '신용', 'tab': 'credit.html', 'tone': 'down' if cr['imp']['last'] < 0 else 'up',
+         'text': f"신용 임펄스 {cr['imp']['last']:+.2f}% of GDP (6개월 전 {cr['imp']['prev6']:+.2f}) · M1−M2 {cr['gap']['last']:+.1f}%p · 10년 국채 {cr['rates']['cgb10']:.2f}% · LPR 1년 {cr['rates']['lpr1']:.2f}%"},
+        {'k': '부동산', 'tab': 'property.html', 'tone': 'down' if pr.get('new_yoy', {}).get('last', 0) < 0 else '',
+         'text': f"70개 도시 신규 주택가격 전년 {pr['new_yoy']['last']:+.1f}% · 전월보다 오른 도시 {pr['new_up']['last']:.0f}곳 · 판매 면적 누계 {pr['sales_area']['last']:+.1f}% · 착공 {pr['start']['last']:+.1f}%" if 'new_yoy' in pr and 'sales_area' in pr else '자료 없음'},
+        {'k': '시장', 'tab': 'market.html', 'tone': '',
+         'text': ' · '.join(f"{x['name']} {x['c1m']:+.1f}{'%p' if x['diff'] else '%'} (1개월)" for x in B['market']['rows'][:3] if x['c1m'] is not None)},
     ]
     today = date.today()
     stale = [{'k': k, 'name': m['name'], 'asof': m['asof'], 'days': (today - date.fromisoformat(m['asof'])).days}

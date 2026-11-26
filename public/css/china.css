@@ -176,3 +176,7 @@ a.lnk { text-decoration: underline; text-underline-offset: 2px; }
 .cond { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .cond .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; } .cond.on .dot { background: var(--up); }
 .cond .nm { font-weight: 600; min-width: 150px; } .cond .val { color: var(--sub); }
+.lkrow { display: flex; align-items: flex-end; gap: 4px; height: 96px; margin: 8px 0; }
+.lk { display: flex; flex-direction: column-reverse; align-items: center; font-size: 10px; color: var(--muted); width: 26px; }
+.lk i { display: block; width: 14px; background: var(--c5); border-radius: 3px 3px 0 0; } .lk.on i { background: var(--c1); } .lk.on { color: var(--text); font-weight: 700; }
+.lk small { font-size: 9px; }

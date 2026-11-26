@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-JOBS = [('hog', ['collect_hog.py']), ('macro', ['collect_macro.py']), ('mkt', ['collect_mkt.py'])]
+JOBS = [('hog', ['collect_hog.py']), ('macro', ['collect_macro.py']), ('activity', ['collect_activity.py']), ('mkt', ['collect_mkt.py'])]
 
 
 def main():

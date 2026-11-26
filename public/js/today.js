@@ -7,7 +7,7 @@
   MU.built(T.built);
   const $ = id => document.getElementById(id);
   $('lines').innerHTML = `<h2>국면 한눈에</h2>
-    <table class="tbl"><tbody>${T.lines.map(l => `<tr><td style="width:96px"><b>${esc(l.k)}</b></td><td class="l ${l.tone === 'muted' ? 'muted' : ''}">${esc(l.text)}</td><td>${l.tab ? `<a class="lnk small" href="${l.tab}">보기 →</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
+    <table class="tbl"><tbody>${T.lines.map(l => `<tr><td style="width:96px"><b>${esc(l.k)}</b></td><td class="l ${l.tone === 'muted' ? 'muted' : l.tone || ''}">${esc(l.text)}</td><td>${l.tab ? `<a class="lnk small" href="${l.tab}">보기 →</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
   const st = H.ratio.stage || {};
   const step = (t, v, s) => `<div class="cbox"><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
   $('chain').innerHTML = `<h2>인과 사슬 — 지금 숫자로</h2>
