@@ -1,0 +1,8 @@
+db/
+_site/
+logs/
+.env
+.venv/
+__pycache__/
+_snap/
+public/data/

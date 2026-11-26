@@ -1,0 +1,80 @@
+# 수집 → 빌드 → DB 올리기 → 암호로 잠근 사이트 배포. 맥이 꺼져 있어도 돈다 (Beom's Macro 와 같은 구조).
+# 중국 자료는 하루 몇 번만 바뀌어 3시간마다(붐비지 않는 17분). 미국 서버에서 중국 출처가 열리는지 probe.py 가 매번 기록한다.
+# 비밀값: CHINA_PASS(화면 암호) · CHINA_DB_PASS(DB 사본 암호). 둘 다 사용자가 넣는다.
+name: daily
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 방금 돌았어도 다시 돈다
+        type: boolean
+        default: false
+      dry:
+        description: 시험 — 출처 접속 시험·수집·빌드만 (DB·사이트는 올리지 않음)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      TZ: Asia/Seoul
+      CHINA_FORCE: ${{ (inputs.force || inputs.dry) && '1' || '' }}
+      GH_TOKEN: ${{ github.token }}
+      CHINA_PASS: ${{ secrets.CHINA_PASS }}
+      CHINA_DB_PASS: ${{ secrets.CHINA_DB_PASS }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: 출처 접속 시험 (미국 서버)
+        run: python3 probe.py
+      - id: fresh
+        if: ${{ !inputs.dry }}
+        run: python3 sync.py fresh 60
+      - name: DB 받기
+        if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
+        run: python3 sync.py pull
+      - name: 수집·빌드
+        if: ${{ inputs.dry || steps.fresh.outputs.skip != 'true' }}
+        run: python3 run_daily.py; tail -40 logs/*.log
+      - name: DB 올리기
+        if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
+        run: python3 sync.py push
+      - name: 데이터를 잠가 배포본 만들기
+        if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
+        run: python3 site_crypt.py _site
+      - uses: actions/upload-pages-artifact@v3
+        if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
+        with:
+          path: _site
+          retention-days: 1
+      - id: deploy
+        if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4

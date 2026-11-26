@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>물가·디플레 · Beom's China</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/china.css">
+<script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<main>
+  <div class="page-head"><h1>물가·디플레 <span class="use weight">물가</span></h1><p>중국 CPI 는 돼지값에 크게 흔들린다('차이나 피그 인덱스'). 돼지를 빼고 보면 물가의 진짜 방향이 보인다</p></div>
+  <section class="card" id="sum"></section>
+  <div class="grid2">
+    <section class="card" id="cpi"></section>
+    <section class="card" id="pork"></section>
+  </div>
+  <div class="grid2">
+    <section class="card" id="ppi"></section>
+    <section class="card" id="defl"></section>
+  </div>
+  <p class="foot">자료: 동방재부(국가통계국 CPI·PPI·GDP), 국가통계국 CPI 발표문(돼지고기·축산육 기여). 디플레이터는 명목 GDP 성장률 − 실질 성장률(누계)로 직접 계산.</p>
+</main>
+<script src="js/mu.js"></script>
+<script src="js/mchart.js"></script>
+<script src="js/price.js"></script>
+</body>
+</html>

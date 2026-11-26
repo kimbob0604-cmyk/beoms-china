@@ -1,0 +1,6 @@
+pandas>=2.2
+numpy>=2.0
+requests>=2.31
+yfinance>=1.0
+akshare>=1.20
+cryptography>=42
