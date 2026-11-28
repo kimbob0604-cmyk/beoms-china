@@ -18,6 +18,7 @@ URLS = [
     ('Sina 지수', 'https://finance.sina.com.cn/realstock/company/sh000300/hisdata/klc_kl.js'),
     ('Yahoo', 'https://query1.finance.yahoo.com/v8/finance/chart/002714.SZ?range=5d&interval=1d'),
     ('농업농촌부', 'https://www.moa.gov.cn/'),
+    ('농업농촌부 축산국 주간', 'http://www.xmsyj.moa.gov.cn/jcyj/'),
     ('발개위', 'https://www.ndrc.gov.cn/'),
     ('상해항운교역소', 'https://www.sse.net.cn/'),
 ]
