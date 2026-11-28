@@ -129,6 +129,16 @@ def lead(x, y, max_k=15):
     return {'rows': out, 'best': best}
 
 
+def prop_manual():
+    """민간 부동산 자료(손입력): 100대 개발사 누계 매출(中指·克而瑞), 50개 중점 도시 거래 면적 전년비(克而瑞) — 매달 기사 숫자를 inputs/property_hf.csv 에"""
+    import config
+    f = config.INPUTS / 'property_hf.csv'
+    if not f.exists():
+        return []
+    d = pd.read_csv(f).sort_values('date')
+    return [{k: (None if pd.isna(v) else v) for k, v in row.items()} for row in d.to_dict('records')][-12:]
+
+
 def prop(S):
     ks = ['re:inv', 're:start', 're:sales_area', 're:sales_val', 're:funds', 're:unsold', 're:new_mom', 're:new_yoy', 're:new_up', 're:old_mom', 're:old_yoy', 're:old_up']
     out = {}
@@ -136,6 +146,7 @@ def prop(S):
         if k in S:
             s = S[k].dropna()
             out[k.split(':')[1]] = {'last': r(s.iloc[-1], 2), 'date': s.index[-1], 'prev': r(s.iloc[-2], 2) if len(s) > 1 else None, 'series': tail(s, None, 2)}
+    out['manual'] = prop_manual()
     return out
 
 

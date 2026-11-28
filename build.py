@@ -206,6 +206,32 @@ def build_hog(S, M, c):
     }
 
 
+def nowcast(S, target, src, label, start='2012-01'):
+    """일간 지수(src)의 월평균 전년비로 월간 물가(target, 전년비)를 미리 짐작한다.
+    겹치는 달로 직선(target = a + b × 지수 전년비)을 맞추고, 이번 달(발표 전) 지수 전년비를 넣는다."""
+    if target not in S or src not in S:
+        return None
+    x = S[src].dropna()
+    x.index = pd.to_datetime(x.index)
+    xm = x.groupby(x.index.to_period('M')).mean()
+    xy = (xm / xm.shift(12) - 1) * 100
+    y = S[target].dropna()
+    y.index = pd.to_datetime(y.index).to_period('M')
+    a = pd.concat([xy.rename('x'), y.rename('y')], axis=1).dropna()
+    a = a[a.index >= pd.Period(start, 'M')]
+    if len(a) < 12:
+        return None
+    b, c0 = np.polyfit(a.x, a.y, 1)
+    corr = float(a.corr().iloc[0, 1])
+    nxt = y.index[-1] + 1                                   # 아직 발표 안 된 달
+    days = int((x.index.to_period('M') == nxt).sum())
+    est = c0 + b * xy.get(nxt, np.nan) if nxt in xy.index else None
+    return {'label': label, 'corr': r(corr, 2), 'n': len(a), 'b': r(b, 3), 'a': r(c0, 2), 'month': str(nxt), 'days': days,
+            'x_now': r(xy.get(nxt), 1) if nxt in xy.index else None, 'est': r(est, 1), 'last': r(y.iloc[-1], 1), 'last_m': str(y.index[-1]),
+            'xs': {'d': [p.strftime('%Y-%m-01') for p in xy.index if p >= pd.Period('2018-01', 'M')], 'v': [r(v, 1) for p, v in xy.items() if p >= pd.Period('2018-01', 'M')]},
+            'ys': {'d': [p.strftime('%Y-%m-01') for p in y.index if p >= pd.Period('2018-01', 'M')], 'v': [r(v, 1) for p, v in y.items() if p >= pd.Period('2018-01', 'M')]}}
+
+
 def build_price(S, M):
     cpi, ppi, defl = S['cn:cpi'].dropna(), S['cn:ppi'].dropna(), S['cn:deflator'].dropna()
     pork = S.get('cn:cpi_pork', pd.Series(dtype=float)).dropna()
@@ -225,6 +251,11 @@ def build_price(S, M):
                  'est': tail(est, None, 2), 'est_last': r(est.iloc[-1], 2) if len(est) else None, 'ex': tail(ex, None, 2), 'ex_last': r(ex.iloc[-1], 2) if len(ex) else None,
                  'w': PORK_W, 'food': tail(food, None, 1), 'food_last': r(food.iloc[-1], 1) if len(food) else None},
         'spot_wk': tail(S['hog:spot_wk'][S['hog:spot_wk'].index >= '2015-01-01'], None, 2) if 'hog:spot_wk' in S else None,
+        'nc_food': nowcast(S, 'cn:cpi_food', 'nc:agri', '식품 CPI ← 농산물 도매가격 지수', '2024-09'),
+        'nc_cpi': nowcast(S, 'cn:cpi', 'nc:agri', 'CPI ← 농산물 도매가격 지수'),
+        'nc_ppi': nowcast(S, 'cn:ppi', 'nc:commodity', 'PPI ← 대종상품 가격 지수'),
+        'pmi_px': {'input': tail(S['nc:pmi_input'], None, 1), 'output': tail(S['nc:pmi_output'], None, 1), 'in_last': r(S['nc:pmi_input'].iloc[-1], 1), 'out_last': r(S['nc:pmi_output'].iloc[-1], 1),
+                   'date': S['nc:pmi_input'].index[-1], 'ppi': tail(ppi[ppi.index >= '2022-12-01'], None, 1)} if 'nc:pmi_input' in S else None,
     }
 
 
@@ -250,7 +281,8 @@ def main():
          'text': f"저량비 {hog['ratio']['last']} ({st['label'] if st else '–'}) · 현물 {hog['spot']['last']}위안/kg (1년 {hog['spot']['c1y']:+.0f}%) · 모돈 정상 보유량의 {hog['sows']['pct']}%"
                  + (f" · 선물 {far['m'][2:].replace('-', '/')}월물 {far['c'] / 1000:.1f}위안 (현물 대비 {(far['c'] / 1000 / hog['spot']['last'] - 1) * 100:+.0f}%)" if far else '')},
         {'k': '물가', 'tab': 'price.html', 'tone': 'down' if price['cpi']['last'] is not None and price['cpi']['last'] < 1 else '',
-         'text': f"CPI {price['cpi']['last']:+.1f}% · PPI {price['ppi']['last']:+.1f}% · 디플레이터 {price['defl']['last']:+.2f}%p · 돼지고기 CPI {price['pork']['last']:+.1f}%"},
+         'text': f"CPI {price['cpi']['last']:+.1f}% · PPI {price['ppi']['last']:+.1f}% · 디플레이터 {price['defl']['last']:+.2f}%p · 돼지고기 CPI {price['pork']['last']:+.1f}%"
+                 + (f" · {price['nc_food']['month'][5:].lstrip('0')}월 짐작: 식품 {price['nc_food']['est']:+.1f}%, PPI {price['nc_ppi']['est']:+.1f}%" if price.get('nc_food') and price.get('nc_ppi') and price['nc_food']['est'] is not None and price['nc_ppi']['est'] is not None else '')},
         {'k': '성장', 'tab': 'growth.html', 'tone': 'down' if g['act']['last3'] is not None and g['act']['last3'] < -0.5 else 'up' if g['act']['last3'] and g['act']['last3'] > 0.5 else '',
          'text': f"자체 활동지수 {g['act']['last3']:+.2f} (3개월 평균, 0 = 2010년대 평균 속도) · 3개월 전 {g['act']['prev3']:+.2f} · " + ' · '.join(f"{x['name']} {x['last']:+.1f}" for x in g['comp'][:4])},
         {'k': '신용', 'tab': 'credit.html', 'tone': 'down' if cr['imp']['last'] < 0 else 'up',
