@@ -100,6 +100,50 @@ def fwd(px, dates, days):
     return out
 
 
+def piglet(S):
+    """자돈 가격: 농업농촌부 주간(집무시장)을 먼저, 없으면 玄田"""
+    for k, src in (('moa:piglet', '농업농촌부 주간'), ('hog:piglet', '玄田')):
+        if k in S and len(S[k].dropna()):
+            s = S[k].dropna()
+            return {'last': r(s.iloc[-1], 2), 'date': s.index[-1], 'series': tail(s, None, 2), 'src': src, 'c1y': chg(s, 365)}
+    return None
+
+
+def moa(S):
+    """농업농촌부 주간: 생돈·자돈·돼지고기·옥수수 + 자돈/생돈 배율(재입식 열기)·생돈/옥수수(공식 저량비와 같은 재료)"""
+    if 'moa:hog' not in S:
+        return None
+    h, p, c = S['moa:hog'].dropna(), S.get('moa:piglet', pd.Series(dtype=float)).dropna(), S.get('moa:corn', pd.Series(dtype=float)).dropna()
+    pr = (p / h).dropna()
+    gr = (h / c).dropna()
+    return {'date': h.index[-1], 'hog': r(h.iloc[-1], 2), 'piglet': r(p.iloc[-1], 2) if len(p) else None, 'pork': r(S['moa:pork'].dropna().iloc[-1], 2) if 'moa:pork' in S else None,
+            'corn': r(c.iloc[-1], 2) if len(c) else None, 'pr': r(pr.iloc[-1], 2) if len(pr) else None, 'gr': r(gr.iloc[-1], 2) if len(gr) else None,
+            'pr_s': tail(pr, None, 2), 'gr_s': tail(gr, None, 2)}
+
+
+def manual4():
+    """바닥 확인 조건 3개 — 무료 자동 출처가 없어 inputs/hog_manual.csv 에 증권사 주간 자료 숫자를 손으로 넣는다.
+    출하 체중·냉동육 재고는 4주 전보다 낮으면 켜짐, 도태 모돈 할인율은 70% 미만이면 켜짐."""
+    f = config.INPUTS / 'hog_manual.csv'
+    df = pd.read_csv(f) if f.exists() else pd.DataFrame()
+    out = []
+    for col, nm, unit in (('weight', '출하 평균 체중 하락', 'kg'), ('frozen', '냉동육 재고 하락', '%'), ('cull_discount', '도태 모돈 할인율 70% 하회', '%')):
+        s = df[['date', col]].dropna().sort_values('date') if col in df else pd.DataFrame()
+        if s.empty:
+            out.append({'name': nm, 'on': None, 'val': '자료 없음 — inputs/hog_manual.csv 에 증권사 주간 숫자를 넣으면 켜진다', 'src': ''})
+            continue
+        last, d = float(s[col].iloc[-1]), s['date'].iloc[-1]
+        if col == 'cull_discount':
+            on, val = last < 70, f'{last:.0f}% ({d})'
+        else:
+            old = s[s['date'] <= (pd.Timestamp(d) - pd.Timedelta(days=25)).strftime('%Y-%m-%d')]
+            prev = float(old[col].iloc[-1]) if len(old) else None
+            on = prev is not None and last < prev
+            val = f'{last:g}{unit} ({d})' + (f' · 4주 전 {prev:g}{unit}' if prev is not None else ' · 4주 전 값 없음')
+        out.append({'name': nm, 'on': on, 'val': val, 'src': str(s['src'].iloc[-1]) if 'src' in df and len(s) else ''})
+    return out
+
+
 def build_hog(S, M, c):
     spot, corn = S['hog:spot'].dropna(), S['hog:corn'].dropna()
     calc = (spot / (corn / 1000)).dropna()
@@ -153,16 +197,12 @@ def build_hog(S, M, c):
         'sows': {'last': sl, 'date': sows.index[-1], 'normal': SOWS_NORMAL, 'pct': r(pct, 1), 'zone': zone, 'yoy': sows_yoy, 'series': tail(sows, None, 0),
                  'stale_days': (date.today() - date.fromisoformat(sows.index[-1])).days},
         'fut': {'lh': r(lh.iloc[-1], 0), 'lh_date': lh.index[-1], 'basis': basis, 'curve': curve, 'far': far, 'lh_s': tail(lh, 750, 0), 'c': r(cfut.iloc[-1], 0)},
-        'piglet': {'last': r(S['hog:piglet'].iloc[-1], 2), 'date': S['hog:piglet'].index[-1], 'series': tail(S['hog:piglet'], None, 2)} if 'hog:piglet' in S else None,
+        'piglet': piglet(S),
+        'moa': moa(S),
         'reserve': [{'d': d, 'v': r(v, 2)} for d, v in S['hog:reserve'].dropna().tail(12).items()] if 'hog:reserve' in S else [],
         'wk': tail(wk, None, 2), 'bottoms': bt, 'stocks': stocks,
         'mu': tail(mu[mu.index >= '2015-01-01'], None, 2),
-        'bottom4': [
-            {'name': '능번모돈 감소 지속', 'on': sows_yoy is not None and sows_yoy < 0, 'val': f'{sl:,.0f}만 두 · 전년비 {sows_yoy:+.1f}%' if sows_yoy is not None else f'{sl:,.0f}만 두', 'src': '통계국·농업농촌부'},
-            {'name': '출하 평균 체중 하락', 'on': None, 'val': '자료 없음 — 무료 출처 없음(涌益·钢联 유료)', 'src': ''},
-            {'name': '냉동육 재고 하락', 'on': None, 'val': '자료 없음 — 무료 출처 없음(钢联 유료)', 'src': ''},
-            {'name': '도태 모돈 할인율 70% 하회', 'on': None, 'val': '자료 없음 — 일부 유료', 'src': ''},
-        ],
+        'bottom4': [{'name': '능번모돈 감소 지속', 'on': sows_yoy is not None and sows_yoy < 0, 'val': f'{sl:,.0f}만 두 · 전년비 {sows_yoy:+.1f}%' if sows_yoy is not None else f'{sl:,.0f}만 두', 'src': '통계국·농업농촌부'}] + manual4(),
     }
 
 
@@ -224,7 +264,9 @@ def main():
     stale = [{'k': k, 'name': m['name'], 'asof': m['asof'], 'days': (today - date.fromisoformat(m['asof'])).days}
              for k, m in M.items() if m['asof'] and (today - date.fromisoformat(m['asof'])).days > STALE.get(m.get('freq') or '매일', 5)]
     jobs = {job: {'at': at_, 'ok': bool(ok), 'msg': msg} for at_, job, ok, msg in c.execute('SELECT at, job, ok, msg FROM runlog ORDER BY at')}
-    dump('today.json', {'built': now, 'lines': lines})
+    import signals
+    sig = signals.run(c, hog, price, g, cr, pr, B['external'])
+    dump('today.json', {'built': now, 'lines': lines, **sig})
     dump('status.json', {'built': now, 'stale': stale, 'jobs': jobs, 'n_series': len(S),
                          'series': [{'k': k, **{f: M[k][f] for f in ('name', 'grp', 'unit', 'source', 'freq', 'asof')}} for k in sorted(M)]})
     store.log(c, 'build', True, f'계열 {len(S)}')

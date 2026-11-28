@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-JOBS = [('hog', ['collect_hog.py']), ('macro', ['collect_macro.py']), ('activity', ['collect_activity.py']), ('mkt', ['collect_mkt.py'])]
+JOBS = [('hog', ['collect_hog.py']), ('moa', ['collect_moa.py']), ('macro', ['collect_macro.py']), ('activity', ['collect_activity.py']), ('mkt', ['collect_mkt.py'])]
 
 
 def main():
@@ -25,6 +25,8 @@ def main():
                     import store
                     store.log(store.connect(), name, False, f'종료 코드 {r.returncode}')
             print(f'{name}: {"정상" if not r.returncode else f"실패({r.returncode})"}')
+        if jobs:      # 텔레그램(열쇠가 없으면 아무것도 보내지 않는다). 정기 보고는 차트 캡처로 1~2분
+            subprocess.run([sys.executable, 'alert.py'], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, timeout=600)
     return 1 if bad else 0
 
 

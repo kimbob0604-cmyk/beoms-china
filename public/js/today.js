@@ -8,6 +8,14 @@
   const $ = id => document.getElementById(id);
   $('lines').innerHTML = `<h2>국면 한눈에</h2>
     <table class="tbl"><tbody>${T.lines.map(l => `<tr><td style="width:96px"><b>${esc(l.k)}</b></td><td class="l ${l.tone === 'muted' ? 'muted' : l.tone || ''}">${esc(l.text)}</td><td>${l.tab ? `<a class="lnk small" href="${l.tab}">보기 →</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
+  $('lines').insertAdjacentHTML('afterbegin', `<div class="regime">${(T.regime || []).map(a => `<span class="${a.up ? 'up' : 'down'}"><b>${esc(a.k)}</b> ${a.up ? '▲' : '▼'} <small>${esc(a.text)}</small></span>`).join('')}</div>`);
+  const sig = document.createElement('section');
+  sig.className = 'card';
+  sig.innerHTML = `<h2>신호판 — 바뀌면 알림</h2>
+    <table class="tbl"><thead><tr><th>신호</th><th>지금</th><th class="l">숫자</th></tr></thead><tbody>${(T.states || []).map(x => `<tr><td><b>${esc(x.k)}</b></td><td>${esc(x.v)}</td><td class="l small muted">${esc(x.detail)}</td></tr>`).join('')}</tbody></table>
+    <h3 class="sec-title" style="margin-top:12px">최근 바뀐 것</h3>
+    ${(T.log || []).length ? `<ul class="small">${T.log.map(x => `<li>${esc(x.at.slice(5))} · <b>${esc(x.k)}</b>: ${esc(x.from)} → <b>${esc(x.to)}</b> <span class="muted">(${esc(x.detail)})</span></li>`).join('')}</ul>` : '<p class="small muted">아직 없음 — 오늘부터 기록한다.</p>'}`;
+  $('lines').after(sig);
   const st = H.ratio.stage || {};
   const step = (t, v, s) => `<div class="cbox"><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
   $('chain').innerHTML = `<h2>인과 사슬 — 지금 숫자로</h2>

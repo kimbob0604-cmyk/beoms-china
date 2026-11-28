@@ -15,7 +15,7 @@ from datetime import date
 import pandas as pd
 import requests
 
-import config
+import config  # noqa: F401  (요청 시간 제한도 여기서 켜진다)
 import store
 
 SINA = 'https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20x=/InnerFuturesNewService.getDailyKLine?symbol={}'
@@ -130,6 +130,18 @@ def main():
         return k
     job('선물', fut)
 
+    # 맥에서 받은 현물·옥수수를 저장소 파일로 남기고(--export), 클라우드에서 玄田이 막히면 그 파일로 채운다
+    f = config.INPUTS / 'hog_daily.csv'
+    if '--export' in sys.argv:
+        q = pd.read_sql("SELECT date, key, value FROM series WHERE key IN ('hog:spot','hog:corn') AND date >= date('now','-400 day')", c)
+        q.pivot(index='date', columns='key', values='value').rename(columns={'hog:spot': 'spot', 'hog:corn': 'corn'}).to_csv(f)
+        print(f'hog: {f.name} 내보냄')
+    elif ('외삼원' in ' '.join(bad) or '옥수수' in ' '.join(bad)) and f.exists():
+        d = pd.read_csv(f)
+        for col, key in (('spot', 'hog:spot'), ('corn', 'hog:corn')):
+            if col in d:
+                n += store.put(c, key, [(a, float(b)) for a, b in zip(d['date'], d[col]) if b == b])
+        print(f'hog: 玄田이 막혀 {f.name}(맥에서 올린 값)으로 채움')
     c.commit()
     store.log(c, 'hog', not bad, f'{n}행' + (f', 실패: {", ".join(bad)}' if bad else ''))
     print(f'hog: {n}행 · 실패 {bad or "없음"}')

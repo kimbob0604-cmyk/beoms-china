@@ -28,7 +28,7 @@
   $('ratio').innerHTML = `<h2>저량비와 정부 경보 단계 ${use('돼지')} ${asof(R.date)}</h2>
     <p class="sub">생돈 현물가 ÷ 옥수수 가격. 6 = 업계 평균 손익분기, 5.5 = 대기업 손익분기, 5 미만 = 정부 경보·비축 수매(글·조사 기준).</p>
     <div class="ch"></div>
-    <div class="read">지금 읽으면 — ${num(R.last, 2)}. ${esc(R.since.slice(0, 4))}년 이후 최저 ${num(R.min, 2)}(${esc(MU.md(R.min_d))}), 최고 ${num(R.max, 2)}(${esc(MU.md(R.max_d))}).
+    <div class="read">지금 읽으면 — ${num(R.last, 2)}로 ${esc(st.label || '')} 구간. ${esc(R.since.slice(0, 4))}년 이후 최저 ${num(R.min, 2)}(${esc(MU.md(R.min_d))}), 최고 ${num(R.max, 2)}(${esc(MU.md(R.max_d))}).
       공식 주간값은 ${esc(MU.md(R.off_date || ''))}(${num(R.off_last, 2)})에서 멈춰, 그 뒤는 <b>현물 ÷ 옥수수로 직접 계산</b>한다 — 겹치는 ${R.n_both}주 동안 계산값과 공식값 차이는 평균 ${pm(R.bias, 2, '')}.</div>
     <h3 class="sec-title" style="margin-top:12px">저량비 5 미만에 들어간 날 뒤 무위안 주가</h3>
     <table class="tbl"><thead><tr><th>날짜</th><th>저량비</th><th>6개월 뒤</th><th>12개월 뒤</th></tr></thead><tbody>
@@ -77,14 +77,15 @@
     ${curve.map(x => `<tr><td>${esc(x.m.replace('-', '년 '))}월</td><td>${num(x.c / 1000, 2)}</td><td class="${MU.sgn(x.c / 1000 - SP.last)}">${pm((x.c / 1000 / SP.last - 1) * 100, 0)}</td><td class="muted">${x.v.toLocaleString()}</td></tr>`).join('')}</tbody></table>
     <div class="read">지금 읽으면 — 가까운 월물은 현물 근처, 먼 월물로 갈수록 높다(우상향 곡선). <b>시장은 감산 효과가 2027년 하반기에 나온다고 본다.</b> 곡선이 평평해지면 반등 기대가 꺼지는 신호다.</div>`;
 
-  // 자돈·비축
-  const PG = D.piglet;
-  $('piglet').innerHTML = `<h2>자돈 가격·비축 냉동육 ${PG ? asof(PG.date, 14) : ''}</h2>
-    <p class="sub">자돈(새끼 돼지) 값이 먼저 오르면 농가가 다시 사육을 늘린다는 뜻. 비축 수매는 정부가 바닥을 받치는 신호.</p>
-    ${PG ? '<div class="ch"></div>' : ''}
-    <table class="tbl"><thead><tr><th>비축 공고일</th><th>물량 (만 t)</th></tr></thead><tbody>${D.reserve.slice(-6).reverse().map(x => `<tr><td>${esc(MU.md(x.d))}</td><td>${num(x.v, 2)}</td></tr>`).join('')}</tbody></table>
-    <p class="note">둘 다 무료 출처(玄田)가 8월에서 멈췄다 — 다른 출처를 찾는 중. 수매 공고는 발개위·상무부 공지를 3단계에서 직접 읽는다.</p>`;
-  if (PG) MChart.line($('piglet').querySelector('.ch'), { series: [ser(PG.series, '자돈 가격 (위안/kg)')], dec: 1, height: 180 });
+  // 자돈·비축 (농업농촌부 주간 집무시장 — 전국 500개 현)
+  const PG = D.piglet, MO = D.moa;
+  $('piglet').innerHTML = `<h2>자돈 가격·재입식 열기 ${PG ? asof(PG.date, 14) : ''}</h2>
+    <p class="sub">자돈(새끼 돼지) 값이 생돈보다 빨리 오르면 농가가 다시 사육을 늘린다는 뜻 — 감산이 끝나 가는 신호. ${esc(PG?.src || '')} 자료.</p>
+    ${MO ? `<div class="stat"><div><span>자돈</span><b>${num(MO.piglet, 2)}</b> <span>위안/kg · 1년 ${pm(PG?.c1y, 0)}</span></div><div><span>자돈 ÷ 생돈</span><b>${num(MO.pr, 2)}배</b></div><div><span>생돈 ÷ 옥수수 (농업농촌부)</span><b>${num(MO.gr, 2)}</b></div></div>` : ''}
+    <div class="ch"></div>
+    <table class="tbl"><thead><tr><th>비축 공고일</th><th>물량 (만 t)</th></tr></thead><tbody>${D.reserve.slice(-4).reverse().map(x => `<tr><td>${esc(MU.md(x.d))}</td><td>${num(x.v, 2)}</td></tr>`).join('')}</tbody></table>
+    <p class="note">농업농촌부 사이트는 미국 서버에서 막혀 맥이 하루 두 번 받아 올린다. 비축 수매 공고는 무료 출처가 8월에서 멈춰 다른 출처를 찾는 중.</p>`;
+  if (MO) MChart.line($('piglet').querySelector('.ch'), { series: [ser(MO.pr_s, '자돈 ÷ 생돈 (배)'), ser(PG.series, '자돈 (위안/kg)', { axis: 'r', color: 'var(--c5)', width: 1.2 })], dec: 2, decR: 1, height: 180 });
 
   // 과거 사이클
   $('cycle').innerHTML = `<h2>과거 사이클 — 바닥에서 1년 뒤</h2>

@@ -19,3 +19,18 @@ def key(name: str) -> str:
             if k.strip() == name and v.strip():
                 return v.strip().strip('"\'')
     return ''
+
+
+# 중국 출처가 미국 서버에서 가끔 답을 안 해 akshare 요청이 끝없이 기다린다(2026-11-28) → 모든 requests 요청에 기본 30초 제한
+import requests as _rq
+
+_orig = _rq.sessions.Session.request
+
+
+def _with_timeout(self, method, url, **kw):
+    if kw.get('timeout') is None:
+        kw['timeout'] = 30
+    return _orig(self, method, url, **kw)
+
+
+_rq.sessions.Session.request = _with_timeout

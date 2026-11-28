@@ -180,3 +180,5 @@ a.lnk { text-decoration: underline; text-underline-offset: 2px; }
 .lk { display: flex; flex-direction: column-reverse; align-items: center; font-size: 10px; color: var(--muted); width: 26px; }
 .lk i { display: block; width: 14px; background: var(--c5); border-radius: 3px 3px 0 0; } .lk.on i { background: var(--c1); } .lk.on { color: var(--text); font-weight: 700; }
 .lk small { font-size: 9px; }
+.regime { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.regime span { background: var(--chip); border-radius: 10px; padding: 6px 12px; font-size: 13px; } .regime small { color: var(--sub); }

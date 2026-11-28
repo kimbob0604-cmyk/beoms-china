@@ -1,6 +1,6 @@
 # 수집 → 빌드 → DB 올리기 → 암호로 잠근 사이트 배포. 맥이 꺼져 있어도 돈다 (Beom's Macro 와 같은 구조).
 # 중국 자료는 하루 몇 번만 바뀌어 3시간마다(붐비지 않는 17분). 미국 서버에서 중국 출처가 열리는지 probe.py 가 매번 기록한다.
-# 비밀값: CHINA_PASS(화면 암호) · CHINA_DB_PASS(DB 사본 암호). 둘 다 사용자가 넣는다.
+# 비밀값: CHINA_PASS(화면 암호) · CHINA_DB_PASS(DB 사본 암호) · (알림) CHINA_TG_TOKEN · CHINA_TG_CHAT. 모두 사용자가 넣는다.
 name: daily
 
 on:
@@ -14,6 +14,10 @@ on:
         default: false
       dry:
         description: 시험 — 출처 접속 시험·수집·빌드만 (DB·사이트는 올리지 않음)
+        type: boolean
+        default: false
+      preview:
+        description: 텔레그램 정기 보고를 [미리보기]로 지금 한 번 보낸다(차트 포함)
         type: boolean
         default: false
 
@@ -40,6 +44,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       CHINA_PASS: ${{ secrets.CHINA_PASS }}
       CHINA_DB_PASS: ${{ secrets.CHINA_DB_PASS }}
+      CHINA_TG_TOKEN: ${{ secrets.CHINA_TG_TOKEN }}     # 텔레그램(없으면 보내지 않음)
+      CHINA_TG_CHAT: ${{ secrets.CHINA_TG_CHAT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -58,6 +64,9 @@ jobs:
       - name: 수집·빌드
         if: ${{ inputs.dry || steps.fresh.outputs.skip != 'true' }}
         run: python3 run_daily.py; tail -40 logs/*.log
+      - name: 알림 미리보기
+        if: ${{ inputs.preview }}
+        run: python3 alert.py --preview
       - name: DB 올리기
         if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
         run: python3 sync.py push
