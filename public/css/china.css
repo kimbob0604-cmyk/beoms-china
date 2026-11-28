@@ -182,3 +182,6 @@ a.lnk { text-decoration: underline; text-underline-offset: 2px; }
 .lk small { font-size: 9px; }
 .regime { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .regime span { background: var(--chip); border-radius: 10px; padding: 6px 12px; font-size: 13px; } .regime small { color: var(--sub); }
+.pk { border-top: 1px solid var(--line); padding: 10px 0; } .pk:first-of-type { border-top: 0; }
+.pk-b { display: grid; grid-template-columns: 260px 1fr; gap: 12px; align-items: start; } @media (max-width: 760px) { .pk-b { grid-template-columns: 1fr; } }
+.pk .lk { width: 13px; } .pk .lk i { width: 9px; }

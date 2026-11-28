@@ -51,6 +51,26 @@ def regime_line(T):
     return '  '.join(f"{'▲' if a['up'] else '▼'} <b>{esc(a['k'])}</b> {esc(a['text'])}" for a in T.get('regime', []))
 
 
+def pair_lines():
+    """페어·상관에서 통계적으로 유의한 것만(pairs.py 기준) — 앞서는 쪽의 지금 값으로 본 함의"""
+    try:
+        P = load('pairs.json')
+    except Exception:
+        return []
+    by = {r['ind'] + '|' + r['asset']: r for r in P['rows']}
+    picks = sorted((by[k] for k in P.get('picks', []) if k in by), key=lambda r: -abs(r['best_r']))
+    L = []
+    for r in picks[:7]:
+        m = r.get('implied') or {}
+        if m.get('value') is not None:
+            y, mo = m['when'].split('-')
+            tail_ = f"{y}년 {int(mo)}월쯤 {m['what']} 약 {m['value']:+.1f}% (지금 {m['now']:+.1f}%, {m['dir']})"
+        else:
+            tail_ = f"{m.get('what', '')} {m.get('dir', '')} 쪽 (지금 값이 과거 범위 밖 — 방향만)"
+        L.append(f"• {esc(r['text'])}\n   → {esc(tail_)}")
+    return (['', f"<b>페어 신호</b> <i>(2012~18·2019~ 두 구간 모두에서 반복된 강한 선행 관계만)</i>"] + L) if L else []
+
+
 def report_text(T, now, tag='', shots=0):
     L = [head(now, tag), '', regime_line(T), '']
     if T.get('changes'):
@@ -59,6 +79,7 @@ def report_text(T, now, tag='', shots=0):
     st = {x['k']: x for x in T.get('states', [])}
     if '바닥 확인 조건' in st:
         L += ['', f"<i>돼지 바닥 확인 {esc(st['바닥 확인 조건']['v'])} · 선물 곡선 {esc(st.get('선물 곡선', {}).get('v', '–'))}</i>"]
+    L += pair_lines()
     if shots:
         L += ['', f'<i>아래 차트 {shots}장 — 최근 2년, 장마다 직전·MoM·QoQ·YoY 변화</i>']
     L += ['', f'<a href="{SITE}">사이트에서 보기</a>']

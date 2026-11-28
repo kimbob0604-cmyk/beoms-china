@@ -15,13 +15,13 @@ def main():
     jobs = [] if '--build' in sys.argv else JOBS
     bad = 0
     with log.open('a', encoding='utf-8') as f:
-        for name, cmd in [*jobs, ('build', ['build.py'])]:
+        for name, cmd in [*jobs, ('build', ['build.py']), *([('pairs', ['pairs.py'])] if jobs else [])]:
             f.write(f'\n[{datetime.now():%H:%M:%S}] {name}\n')
             f.flush()
             r = subprocess.run([sys.executable, *cmd], cwd=ROOT, stdout=f, stderr=subprocess.STDOUT, timeout=1800)
             if r.returncode:
                 bad += 1
-                if name != 'build':
+                if name not in ('build', 'pairs'):
                     import store
                     store.log(store.connect(), name, False, f'종료 코드 {r.returncode}')
             print(f'{name}: {"정상" if not r.returncode else f"실패({r.returncode})"}')
