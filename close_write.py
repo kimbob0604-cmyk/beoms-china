@@ -40,11 +40,12 @@ STYLE = """너는 여의도 바이사이드 운용사의 중화권(홍콩·A주)
 - 종목 표기: 한글 이름 + 필요하면 등락률. 예) 위수커지 +20.00%, 중지쉬촹 H +4.80%. 중국 종목 한글 표기는 사용자가 쓰던 방식(아래 names 에 있으면 그대로, 없으면 새로 만든다: 은행·전력처럼 익숙한 단어는 한자음(중신은행·화넝수력), 고유명은 중국어 발음(위수커지·야거얼·베이웨이커지), 잘 알려진 영문명은 영문(CATL·BYD·SMIC)).
 - 섹터 줄은 '상승: 로봇, AI 숏폼 드라마 미디어, 광모듈, 귀금속' 처럼 쉼표로 나열. 업종명은 자료 업종보다 시장에서 부르는 테마 이름이 자연스러우면 그걸 쓴다(종목 구성으로 판단).
 
-[길이 — 아래 예시만큼 짧게. 넘기면 다시 쓴다]
-- head 2~4줄, 줄마다 45자 안팎. thought 1~2문장 120자 이내. arrows 3~5줄, 줄마다 70자 이내, 종목은 줄마다 3개까지.
-- hk_up·hk_down·sh_up·sh_down: 테마 이름 위주로 5~7개, 종목 이름은 꼭 필요한 1~2개만, 등락률은 붙이지 않는다(붙여도 1개). 줄마다 70자 이내.
-- hstech_note: 한 문장 50자 이내(연속 기록·장중 흐름 중 하나).
-- news: 5~8건, 건마다 110자 이내 한 문단. 출처 표기·괄호 설명 최소화.
+[길이 — 텔레그램 한 화면 분량. 전체 본문(코드가 붙이는 숫자 포함) 2,500자 안팎이 목표]
+- head 3줄, 줄마다 40자 이내. thought 1문장 90자 이내. arrows 3~4줄, 줄마다 55자 이내, 종목은 줄마다 2개까지.
+- hk_up·hk_down·sh_up·sh_down: 테마 이름만 4~5개(종목 이름·등락률 없이), 줄마다 45자 이내. 꼭 필요하면 종목 1개.
+- hstech_note: 35자 이내 한 줄, 특기할 것이 없으면 빈 문자열.
+- news: 4~6건, 건마다 75자 이내 한 줄. 괄호 설명·출처 표기 최소화.
+- pick_hk(최대 5)·pick_a(최대 8): 신고가 목록에서 대표성 기준으로 고른 코드. 시총·테마를 대표하는 것 우선, 초소형 상한가가 몰리면 1~2개만. 나머지는 코드가 '외 N종'으로 묶는다.
 - 거래대금은 '1조 5,529억위안'처럼 조 단위. breadth_a.lu 는 '+9.9% 이상 종목 수'(창업판·과창판 상한가는 20%라 '상한가'로 부르지 않는다).
 - 자료가 장중 값일 수 있으니 '마감 3,676' 같은 지수 수준은 쓰지 않는다(지수 줄은 코드가 따로 찍는다).
 
@@ -73,14 +74,15 @@ HSTECH −0.09%, 9거래일 연속 하락
 [출력] 아래 JSON 하나만. 다른 말·코드블록 표시 없이.
 {
  "names": {"종목코드": "한글 표기", ...},           // need_names 의 모든 코드
- "tags": {"종목코드": "업종·테마 한 구절", ...},      // 신고가 목록(highs)의 모든 코드. 예: "냉동 공조", "지방은행", "AI 광모듈"
- "head": ["결론 첫 줄", ...],                         // 2~4줄. 그날 성격: 지수 반전/연속 기록, 시장폭, 신고가 수·유지율, HSTECH
+ "tags": {"종목코드": "업종·테마 한 구절", ...},      // 신고가 목록(highs)의 모든 코드, 10자 안팎. 예: "냉동 공조", "지방은행", "AI 광모듈"
+ "pick_hk": ["코드", ...], "pick_a": ["코드", ...],   // 위 [길이] 참고
+ "head": ["결론 첫 줄", ...],                         // 3줄. 그날 성격: 지수 반전/연속 기록, 시장폭, 신고가 수·유지율, HSTECH
  "thought": "단상: ...",                              // 1~2문장. 그날 핵심 원인(뉴스로 확인된 것)
- "arrows": ["-> ...", ...],                           // 3~5줄. 무엇이 오르고 무엇이 반납했는지, 홍콩·대만 한 줄씩
+ "arrows": ["-> ...", ...],                           // 3~4줄. 무엇이 오르고 무엇이 반납했는지, 홍콩·대만 한 줄씩
  "hk_up": "상승: ...", "hk_down": "하락: ...",
  "hstech_note": "HSTECH 한 줄(장중 흐름·연속 기록 등, 자료로 확인되는 것만)",
  "sh_up": "상승: ...", "sh_down": "하락: ...",
- "news": ["1. ...", ...]                              // 5~8건. 뉴스 원문(중국어)에서 시장에 중요한 것만 한국어로 요약, 수치 포함, 날짜는 M/D
+ "news": ["1. ...", ...]                              // 4~6건. 뉴스 원문(중국어)에서 시장에 중요한 것만 한국어로 요약, 수치 포함, 날짜는 M/D
 }"""
 
 
@@ -218,8 +220,6 @@ def assemble(F, B, ko):
     order = [x for x in F['idx'] if x['chg'] is not None and x['k'] != 'taiex']
     order.sort(key=lambda x: -x['chg'])
     out += [f"{x['name']} {pct(x['chg'])}" + (f" ({abs(x['streak'])}거래일 연속 {'상승' if x['streak'] > 0 else '하락'})" if x['streak'] and abs(x['streak']) >= 4 else '') for x in order]
-    if I.get('taiex', {}).get('chg') is not None:
-        out.append(f"TAIEX {pct(I['taiex']['chg'])}")
 
     br = F['breadth']
     out += ['', f"#홍콩 {pct(I['hsi']['chg'])}"]
@@ -239,8 +239,8 @@ def assemble(F, B, ko):
     out += ['', f"#HSTECH {pct(I['hstech']['chg'])}"]
     if B.get('hstech_note'):
         out.append(B['hstech_note'])
-    ups = [nm(x[0]) for x in ht if (x[1] or 0) > 0][:5]
-    downs = [nm(x[0]) for x in ht[::-1] if (x[1] or 0) < 0][:5]
+    ups = [nm(x[0]) for x in ht if (x[1] or 0) > 0][:4]
+    downs = [nm(x[0]) for x in ht[::-1] if (x[1] or 0) < 0][:4]
     out.append('상승: ' + (', '.join(ups) or '없음'))
     out.append('하락: ' + (', '.join(downs) or '없음'))
     out.append(f"연초 대비 HSTECH {pct(I['hstech']['ytd'])}, 과창50 {pct(I['star50']['ytd'])}, TAIEX {pct(I['taiex']['ytd'])}")
@@ -259,8 +259,7 @@ def assemble(F, B, ko):
 
     if B.get('news'):
         out += ['', '#핵심뉴스']
-        for i, n in enumerate(B['news']):
-            out += [n, ''] if i < len(B['news']) - 1 else [n]
+        out += B['news']
 
     tags = B.get('tags') or {}
     for side, title, cur in (('hk', '#홍콩52주신고가', 'HKD'), ('a', '#중국52주신고가', 'CNY')):
@@ -271,26 +270,36 @@ def assemble(F, B, ko):
         if h['prev_n']:
             head += f" (전일 {h['prev_n']}종 중 {h['kept']}종 유지)"
         out += ['', head]
-        for x in h['list']:
+        # 대표성 기준으로 고른 것만(글 단계 pick_*), 없으면 시총 큰 순 — 나머지는 '외 N종' (hk-market-close-brief: 7~15종만 싣는다)
+        lim = 5 if side == 'hk' else 8
+        pick = [c for c in (B.get(f'pick_{side}') or []) if any(x['code'] == c for x in h['list'])][:lim]
+        show = [x for x in h['list'] if x['code'] in pick] if pick else sorted(h['list'], key=lambda x: -(x['cap'] or 0))[:lim]
+        show.sort(key=lambda x: -(x['chg'] or 0))
+        for x in show:
             t = tags.get(x['code']) or x['ind']
-            out.append(f"{nm(x['code'])} ({x['code']}) {pct(x['chg'])} {t}" + (f" · {x['kind']}" if x['kind'] else '') + (' · 상장 1년 미만' if x['young'] else ''))
+            out.append(f"{nm(x['code'])} ({x['code']}) {pct(x['chg'])} {t}" + (f" · {x['streak']}일 연속" if x['streak'] >= 3 else ''))
+        rest = [x for x in h['list'] if x not in show]
+        if rest:
+            out.append(f"외 {len(rest)}종: " + ', '.join(nm(x['code']) for x in sorted(rest, key=lambda x: -(x['chg'] or 0))[:6]) + (' 등' if len(rest) > 6 else ''))
         if h['touch']:
             out.append('장중 신고가 후 미달: ' + ', '.join(f"{nm(x['code'])}({x['code']})" for x in h['touch']))
 
     cm, fr = F.get('cm') or {}, F.get('fr') or {}
     if cm or fr:
         out += ['', '#원자재·운임']
-        for k in ('lc', 'ps', 'si', 'cu', 'i'):
-            x = cm.get(k)
-            if x:
-                out.append(f"{x['name']} {num(x['last'])}{x['unit'].replace('위안/톤', '위안/t')} {pct(x['d1'])} (1개월 {pct(x['m1'], 1)}, 연초 {pct(x['ytd'], 1)}) {x['date'][5:].replace('-', '/')}")
-        for k in ('scfi', 'ccfi'):
-            x = fr.get(k)
-            if x:
-                out.append(f"{x['name']} {num(x['last'], 2)} 전주 대비 {pct(x['d1'])} ({x['date'][5:].replace('-', '/')} 발표)")
-        x = fr.get('bdi')
+        md = lambda x: '' if x['date'] == F['date'] else f" ({x['date'][5:].replace('-', '/')})"      # 오늘 값이 아니면 날짜를 붙인다
+        x = cm.get('lc')
         if x:
-            out.append(f"BDI {num(x['last'])} (1개월 {pct(x['m1'], 1)}, 1년 고점 {num(x['hi52'])})")
+            out.append(f"탄산리튬 {num(x['last'])}위안/t {pct(x['d1'])} (1개월 {pct(x['m1'], 1)}, 연초 {pct(x['ytd'], 1)}){md(x)}")
+        short = {'ps': '폴리실리콘', 'si': '실리콘', 'cu': '구리', 'i': '철광석'}
+        L = [f"{short[k]} {pct(cm[k]['d1'])}{md(cm[k])}" for k in short if cm.get(k)]
+        if L:
+            out.append(' · '.join(L))
+        L = [f"{nm_} {num(fr[k]['last'])} {pct(fr[k]['d1'])}" for k, nm_ in (('scfi', 'SCFI'), ('ccfi', 'CCFI')) if fr.get(k)]
+        if fr.get('bdi'):
+            L.append(f"BDI {num(fr['bdi']['last'])} (1개월 {pct(fr['bdi']['m1'], 1)})")
+        if L:
+            out.append(' · '.join(L) + (f" — SCFI·CCFI는 {fr['scfi']['date'][5:].replace('-', '/')} 주간" if fr.get('scfi') else ''))
     return '\n'.join(out).replace('\n\n\n', '\n\n').strip()
 
 
