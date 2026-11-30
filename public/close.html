@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>중화권 마감 · Beom's China</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="css/china.css">
+<script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<main>
+  <div class="page-head close-head">
+    <div><h1>중화권 마감 <span class="use sector">마감</span></h1><p>홍콩·A주·대만 마감 정리 — 매일 18:40 수집, 19시 무렵 차이나 봇으로 보냄</p></div>
+    <select id="day" aria-label="날짜"></select>
+  </div>
+  <section class="card" id="brief"></section>
+  <div class="grid2">
+    <section class="card" id="idx"></section>
+    <section class="card" id="flow"></section>
+  </div>
+  <section class="card" id="hm-hsi"></section>
+  <div class="grid2">
+    <section class="card" id="hm-hstech"></section>
+    <section class="card" id="ytd"></section>
+  </div>
+  <section class="card" id="hm-csi300"></section>
+  <div class="grid2">
+    <section class="card" id="hi-hk"></section>
+    <section class="card" id="hi-a"></section>
+  </div>
+  <div class="grid2">
+    <section class="card" id="sec-hk"></section>
+    <section class="card" id="sec-a"></section>
+  </div>
+  <section class="card" id="ah"></section>
+  <div class="grid2">
+    <section class="card" id="lc"></section>
+    <section class="card" id="cm"></section>
+  </div>
+  <div class="grid2">
+    <section class="card" id="frt"></section>
+    <section class="card" id="frt2"></section>
+  </div>
+  <section class="card" id="news"></section>
+  <section class="card" id="arch"></section>
+  <p class="foot">자료: TradingView 스캐너(지수·종목 등락·시총·업종·히트맵 구성), Sina(종가 기준 신고가 검증 일봉·거래대금·선물·7x24 뉴스), 동방재부(남향자금·BDI), TWSE(대만 3대 기관), 상해항운교역소(SCFI·CCFI).
+    신고가 = 종가가 직전 52주 최고 종가 이상(장중만 넘은 것은 따로). 시총 5B(HKD·CNY) 미만·ST·상장 60거래일 미만 제외.</p>
+</main>
+<script src="js/mu.js"></script>
+<script src="js/mchart.js"></script>
+<script src="js/close.js"></script>
+</body>
+</html>

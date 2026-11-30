@@ -1,8 +1,8 @@
 // Beom's China 공통: 머리(탭)·테마·숫자 포맷·용도 배지·작은 선 그림
 const MU = (() => {
-  const TABS = [['index.html', '오늘', 'today'], ['growth.html', '성장', 'growth'], ['price.html', '물가·디플레', 'price'], ['hog.html', '돼지 사이클', 'hog'], ['credit.html', '신용·정책', 'credit'], ['property.html', '부동산', 'property'], ['external.html', '대외·원자재', 'external'], ['market.html', '시장', 'market'], ['pairs.html', '페어·상관', 'pairs']];
+  const TABS = [['index.html', '오늘', 'today'], ['growth.html', '성장', 'growth'], ['price.html', '물가·디플레', 'price'], ['hog.html', '돼지 사이클', 'hog'], ['credit.html', '신용·정책', 'credit'], ['property.html', '부동산', 'property'], ['external.html', '대외·원자재', 'external'], ['market.html', '시장', 'market'], ['pairs.html', '페어·상관', 'pairs'], ['close.html', '중화권 마감', 'close']];
   const SOON = [];
-  const USE = { '돼지': 'timing', '물가': 'weight', '시장': 'sector', '성장': 'flow', '신용': 'weight', '부동산': 'timing', '대외': 'sector' };
+  const USE = { '돼지': 'timing', '물가': 'weight', '시장': 'sector', '성장': 'flow', '신용': 'weight', '부동산': 'timing', '대외': 'sector', '마감': 'sector' };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function shell(active) {

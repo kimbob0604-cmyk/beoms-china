@@ -292,6 +292,16 @@ def main():
         {'k': '시장', 'tab': 'market.html', 'tone': '',
          'text': ' · '.join(f"{x['name']} {x['c1m']:+.1f}{'%p' if x['diff'] else '%'} (1개월)" for x in B['market']['rows'][:3] if x['c1m'] is not None)},
     ]
+    try:                                       # 중화권 마감 정리(맥 수집) — 있으면 오늘 화면에 한 줄
+        import build_close
+        cl = build_close.main()
+        if cl:
+            f = lambda v: '–' if v is None else f'{v:+.2f}%'
+            lines.append({'k': '마감', 'tab': 'close.html', 'tone': '',
+                          'text': f"{cl['date'][5:].replace('-', '/')} HSI {f(cl['hsi'])} · HSTECH {f(cl['hstech'])} · 상하이 {f(cl['sh'])} · 창업판 {f(cl['cyb'])}"
+                                  + (f" · A주 신고가 {cl['a_n']}종" if cl['a_n'] is not None else '') + (f" · 홍콩 {cl['hk_n']}종" if cl['hk_n'] is not None else '')})
+    except Exception as e:
+        print('build: 마감 정리 건너뜀 —', type(e).__name__, e)
     today = date.today()
     stale = [{'k': k, 'name': m['name'], 'asof': m['asof'], 'days': (today - date.fromisoformat(m['asof'])).days}
              for k, m in M.items() if m['asof'] and (today - date.fromisoformat(m['asof'])).days > STALE.get(m.get('freq') or '매일', 5)]

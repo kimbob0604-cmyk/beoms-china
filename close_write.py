@@ -1,0 +1,339 @@
+"""중화권 마감 정리 — 글쓰기.  python3 close_write.py [YYYY-MM-DD] [--no-llm]
+
+close/days/<날짜>.json(사실) → close/days/<날짜>.txt(텔레그램 본문) + JSON 의 'brief' 칸.
+
+나눠 맡는다:
+- 코드가 그대로 찍는 것: #지수 숫자, 홍콩·A주 거래대금·종목 수, HSTECH 상승/하락 종목, 연초 대비, 52주 신고가 목록·유지율, 원자재·운임.
+- Claude(맥의 claude CLI, `claude -p`)가 쓰는 것: #결론(단상·→ 줄), 홍콩·상하이 상승/하락 섹터 줄, HSTECH 한 줄, #핵심뉴스, 신고가 종목의 업종 한 구절, 처음 보는 종목의 한글 표기.
+  넘기는 자료 안의 숫자만 쓰게 하고, 글 속 % 숫자가 자료에 없으면 로그에 남긴다.
+  인증: CLAUDE_CODE_OAUTH_TOKEN(이 폴더 .env, `claude setup-token` 으로 받은 1년짜리) — 없거나 실패하면 글 칸을 비우고 숫자판만 보낸다.
+문체는 사용자의 노션 '중화권 신고가'(11/23·11/26)와 hk-market-close-brief 스킬 규칙을 따른다.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import close_ko as KO
+import config
+
+KST = timezone(timedelta(hours=9))
+DAYS = config.ROOT / 'close' / 'days'
+MINUS = '−'
+
+STYLE = """너는 여의도 바이사이드 운용사의 중화권(홍콩·A주) 담당 애널리스트를 돕는다. 매일 장 마감 뒤 텔레그램으로 보낼 '중화권 신고가' 정리의 글 부분을 쓴다.
+
+[절대 원칙]
+1. 숫자는 아래 자료(JSON)에 있는 것만 쓴다. 자료에 없는 수치·사실을 만들지 않는다. 등락률은 소수 둘째 자리, 음수는 '−'(U+2212)로.
+2. 이유를 지어내지 않는다. 뉴스로 확인되는 재료가 없으면 '개별 재료 확인 안 됨, 섹터 동조' 또는 '선행 급등 되돌림'처럼 쓴다. 보도와 공시를 구분한다(보도 단계면 '보도').
+3. 반도체와 AI 하드웨어 부품(광모듈·PCB·광통신)을 뭉뚱그리지 않는다. 반도체 논증은 과창50, AI 부품 논증은 창업판과 대조한다. 항셍테크는 인터넷·소비 중심이다.
+4. '홍콩 소외'를 말하기 전에 같은 종목 A/H 등락(자료 ah)을 비교한다. 양쪽이 같이 약하면 산업 공통 요인이다.
+5. 남향자금 순매수가 곧 상승은 아니다.
+6. 신고가 목록에 초소형주·상한가가 몰리면 '시장 전체 확산으로 보기 어렵다'고 쓴다. 유지율 급락은 분포일 신호로 본다.
+
+[문체]
+- 한국어. 데이터 중심 간결체, 명사형 종결. '→'로 논리 전개. 감정어·과장·비유 금지.
+- 금지어: 탄생일, 아킬레스건, 최전선, 전형적, 서프라이즈 러시, 공진, 반가운, 뚜렷한, 주목할 만한, 눈에 띄는, 견인, 랠리 등 수사.
+- 종목 표기: 한글 이름 + 필요하면 등락률. 예) 위수커지 +20.00%, 중지쉬촹 H +4.80%. 중국 종목 한글 표기는 사용자가 쓰던 방식(아래 names 에 있으면 그대로, 없으면 새로 만든다: 은행·전력처럼 익숙한 단어는 한자음(중신은행·화넝수력), 고유명은 중국어 발음(위수커지·야거얼·베이웨이커지), 잘 알려진 영문명은 영문(CATL·BYD·SMIC)).
+- 섹터 줄은 '상승: 로봇, AI 숏폼 드라마 미디어, 광모듈, 귀금속' 처럼 쉼표로 나열. 업종명은 자료 업종보다 시장에서 부르는 테마 이름이 자연스러우면 그걸 쓴다(종목 구성으로 판단).
+
+[사용자가 직접 쓴 예시 — 형식·길이·말투 기준]
+#결론
+중국 증시 안정 3대 조치 첫날, 상하이 장중 −1.62%에서 +0.15% 반전
+창업판 +3.08%, 상승 4,658종
+A주 신고가 23종 → 7종, 유지율 17%
+HSTECH −0.09%, 9거래일 연속 하락
+
+단상: 융자증거금 비율 하한 100% → 80%(11/30 시행, 이론상 약 4,000억위안), 창업판 시장조성자 제도, 수수료 감면.
+-> 상승은 중소형 성장주: 로봇, AI 숏폼 드라마 미디어, 광모듈, 귀금속. 위수커지 상한가
+-> 11/20 방어 대형주 반납: 페트로차이나, 핑안, 마오타이, 대형 은행. 상하이50 −0.86%
+-> 홍콩은 HSTECH 편입 확정 광통신 PCB와 금광 강세, 전기차 약세
+-> 대만 금감위 공매도 제한 3차 조치와 국안기금, TAIEX +2.16%. 3대 기관 순매도는 지속
+
+#홍콩 −0.12%
+상승: 금광, HSTECH 편입 광통신 PCB, 레노버, 바이오, 상미커지
+하락: 전기차, 쉬인, 왕왕, 거래소. 플랫폼은 보합권
+
+#핵심뉴스
+1. 중국 증시 안정 3대 조치(11/22): 융자증거금 비율 하한 100% → 80%(11/30 시행), 창업판 시장조성자 제도 의견수렴, 거래소 수수료 감면 및 기존 면제 2028년까지 연장
+2. HSTECH 30종 → 50종, 20종 편입 확정(12/7 시행): CATL, 중지쉬촹, 리쉰정밀, 성훙과기, 란치과기, 비런과기, 창페이광섬유 등.
+3. 중국 집적회로 수입 10월 60%대 후반 증가, 수입량 +2%로 단가가 증가 주도
+
+[출력] 아래 JSON 하나만. 다른 말·코드블록 표시 없이.
+{
+ "names": {"종목코드": "한글 표기", ...},           // need_names 의 모든 코드
+ "tags": {"종목코드": "업종·테마 한 구절", ...},      // 신고가 목록(highs)의 모든 코드. 예: "냉동 공조", "지방은행", "AI 광모듈"
+ "head": ["결론 첫 줄", ...],                         // 2~4줄. 그날 성격: 지수 반전/연속 기록, 시장폭, 신고가 수·유지율, HSTECH
+ "thought": "단상: ...",                              // 1~2문장. 그날 핵심 원인(뉴스로 확인된 것)
+ "arrows": ["-> ...", ...],                           // 3~5줄. 무엇이 오르고 무엇이 반납했는지, 홍콩·대만 한 줄씩
+ "hk_up": "상승: ...", "hk_down": "하락: ...",
+ "hstech_note": "HSTECH 한 줄(장중 흐름·연속 기록 등, 자료로 확인되는 것만)",
+ "sh_up": "상승: ...", "sh_down": "하락: ...",
+ "news": ["1. ...", ...]                              // 5~8건. 뉴스 원문(중국어)에서 시장에 중요한 것만 한국어로 요약, 수치 포함, 날짜는 M/D
+}"""
+
+
+def pct(v, d=2):
+    if v is None:
+        return '–'
+    return f"{'+' if v > 0 else (MINUS if v < 0 else '')}{abs(v):.{d}f}%"
+
+
+def num(v, d=0):
+    return '–' if v is None else f'{v:,.{d}f}'
+
+
+def jo(v):
+    """억 단위 → '1조 9,833억'"""
+    if v is None:
+        return '–'
+    j, e = divmod(int(round(v)), 10000)
+    return f'{j}조 {e:,}억' if j else f'{e:,}억'
+
+
+def name_of(F, code, ko):
+    return ko.get(code) or (F['names'].get(code) or {}).get('ko') or (F['names'].get(code) or {}).get('cn') or code
+
+
+def prev_day(today):
+    L = sorted(p for p in DAYS.glob('*.json') if p.stem < today)
+    if not L:
+        return None
+    try:
+        return json.loads(L[-1].read_text(encoding='utf-8'))
+    except Exception:
+        return None
+
+
+def llm_input(F, P, ko):
+    nm = lambda c: name_of(F, c, ko)
+    need = set()
+    def lead(L):
+        return [{'ind': x['ind'], 'chg': x['chg'], 'n': x['n'], 'up': x['up'], 'lead': [f'{nm(c)}({c}) {pct(v)}' for c, v in x['lead']]} for x in L]
+    S = F['sectors']
+    data = {
+        'date': F['date'], 'traded': F['traded'],
+        'idx': F['idx'], 'ref': F['ref'], 'breadth_a': F['breadth'], 'southbound': F['south'], 'taiwan_3inst': F['tw'],
+        'hk_sectors_top': lead(S['hk'][:10]), 'hk_sectors_bottom': lead(S['hk'][-10:]),
+        'a_sectors_top': lead(S['a'][:12]), 'a_sectors_bottom': lead(S['a'][-12:]),
+        'hk_bigcap_movers': {k: [f'{nm(x[0])}({x[0]}) {pct(x[1])} 시총{x[2]}B {x[3]}' for x in v] for k, v in F['movers']['hk'].items()},
+        'hk_movers_5b+': {k: [f'{nm(x[0])}({x[0]}) {pct(x[1])} 시총{x[2]}B {x[3]}' for x in v] for k, v in F['movers']['hk_small'].items()},
+        'a_bigcap_movers': {k: [f'{nm(x[0])}({x[0]}) {pct(x[1])} 시총{x[2]}B {x[3]}' for x in v] for k, v in F['movers']['a'].items()},
+        'a_movers_5b+': {k: [f'{nm(x[0])}({x[0]}) {pct(x[1])} 시총{x[2]}B {x[3]}' for x in v] for k, v in F['movers']['a_small'].items()},
+        'hstech_members': [f'{nm(x[0])}({x[0]}) {pct(x[1])}' for x in F['hstech']],
+        'ah': [f"{nm(x['h'])} H {pct(x['hchg'])} vs A {pct(x['achg'])}" for x in F['ah']],
+        'highs': {}, 'commodities': F['cm'], 'freight': F['fr'],
+        'news_cn': [f"[{x['t']}] {x['x']}" for x in F['news']['items']],
+    }
+    for side in ('hk', 'a'):
+        h = F['highs'].get(side)
+        if not h:
+            continue
+        data['highs'][side] = {
+            'n': len(h['list']), 'prev_n': h['prev_n'], 'kept': h['kept'], 'retention_pct': h['retention'],
+            'list': [{'code': x['code'], 'name': nm(x['code']), 'cn': x.get('cn'), 'chg': x['chg'], 'kind': x['kind'], 'cap_B': x['cap'], 'ind': x['ind'], 'ret5d': x['ret5'], 'rel_vol': x['rvol'],
+                      'prev_max_close': x['prev_max'], 'prev_max_date': x['prev_max_date'], 'listed_lt_1y': x['young']} for x in h['list']],
+            'lost': [f"{nm(x['code'])} {pct(x['chg'])}" for x in h['lost']], 'touch_only': [f"{nm(x['code'])} {pct(x['chg'])}" for x in h['touch']],
+        }
+        need |= {x['code'] for x in h['list'] + h['lost'] + h['touch']}
+    for v in F['movers'].values():
+        need |= {x[0] for x in v['up'][:8] + v['down'][:8]}
+    need |= {x[0] for x in F['hstech']} | {x['h'] for x in F['ah'][:15]}
+    for L in (S['hk'][:10], S['hk'][-10:], S['a'][:12], S['a'][-12:]):
+        for x in L:
+            need |= {c for c, _ in x['lead']}
+    data['need_names'] = {c: (F['names'].get(c) or {}).get('cn') for c in sorted(need) if not ko.get(c)}
+    data['names'] = {c: ko[c] for c in sorted(need) if ko.get(c)}
+    if P and P.get('brief'):
+        data['yesterday'] = {'date': P['date'], 'head': P['brief'].get('head'), 'thought': P['brief'].get('thought')}
+    return data
+
+
+def ask_claude(prompt, timeout=900):
+    tok = config.key('CLAUDE_CODE_OAUTH_TOKEN')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ANTHROPIC'))}
+    env.update({'HOME': os.path.expanduser('~'), 'PATH': f"{os.path.expanduser('~/.local/bin')}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"})
+    if tok:
+        env['CLAUDE_CODE_OAUTH_TOKEN'] = tok
+    exe = os.path.expanduser('~/.local/bin/claude')
+    cmd = [exe if os.path.exists(exe) else 'claude', '-p', '--model', os.environ.get('CLOSE_MODEL', 'opus'), '--output-format', 'text', '--tools', '',
+           '--strict-mcp-config', '--no-session-persistence', '--system-prompt', STYLE]
+    r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env, cwd='/tmp')
+    out = (r.stdout or '').strip()
+    if r.returncode != 0 or not out:
+        raise RuntimeError(f'claude 실패({r.returncode}): {(out or r.stderr)[:200]}')
+    m = re.search(r'\{.*\}', out, re.S)
+    if not m:
+        raise RuntimeError(f'JSON 없음: {out[:200]}')
+    return json.loads(m.group(0))
+
+
+def facts_numbers(F):
+    s = json.dumps({k: v for k, v in F.items() if k not in ('series', 'idx_hist', 'heat', 'news')}, ensure_ascii=False)
+    return {round(abs(float(x)), 2) for x in re.findall(r'-?\d+\.\d+', s)} | {round(abs(float(x)), 2) for x in re.findall(r'-?\d+\.\d+', json.dumps(F.get('news', {}), ensure_ascii=False))}
+
+
+def check(B, F):
+    known = facts_numbers(F)
+    bad = []
+    for k in ('head', 'arrows', 'hk_up', 'hk_down', 'hstech_note', 'sh_up', 'sh_down', 'thought'):
+        v = B.get(k)
+        txt = ' '.join(v) if isinstance(v, list) else (v or '')
+        for x in re.findall(r'[+−\-]?(\d+\.\d{2})%', txt):
+            if round(float(x), 2) not in known:
+                bad.append(x)
+    return bad
+
+
+def assemble(F, B, ko):
+    nm = lambda c: name_of(F, c, ko)
+    d = date.fromisoformat(F['date'])
+    I = {x['k']: x for x in F['idx']}
+    out = [f'{d.month}/{d.day} 중화권 신고가', '']
+    out.append('#결론')
+    if B.get('head'):
+        out += B['head']
+        out.append('')
+        if B.get('thought'):
+            out.append(B['thought'])
+        out += B.get('arrows') or []
+    else:
+        hk, a = F['highs'].get('hk'), F['highs'].get('a')
+        out.append(f"HSI {pct(I['hsi']['chg'])}, HSTECH {pct(I['hstech']['chg'])}, 상하이 {pct(I['sh']['chg'])}, 창업판 {pct(I['cyb']['chg'])}")
+        if a:
+            out.append(f"A주 신고가 {a['prev_n']}종 → {len(a['list'])}종" + (f", 유지율 {a['retention']:.0f}%" if a['retention'] is not None else ''))
+        out.append('(글 쓰기 단계 실패 — 숫자만)')
+    out += ['', '#지수']
+    order = [x for x in F['idx'] if x['chg'] is not None and x['k'] != 'taiex']
+    order.sort(key=lambda x: -x['chg'])
+    out += [f"{x['name']} {pct(x['chg'])}" + (f" ({abs(x['streak'])}거래일 연속 {'상승' if x['streak'] > 0 else '하락'})" if x['streak'] and abs(x['streak']) >= 4 else '') for x in order]
+    if I.get('taiex', {}).get('chg') is not None:
+        out.append(f"TAIEX {pct(I['taiex']['chg'])}")
+
+    br = F['breadth']
+    out += ['', f"#홍콩 {pct(I['hsi']['chg'])}"]
+    if B.get('hk_up'):
+        out += [B['hk_up'], B.get('hk_down', '')]
+    else:
+        out += [f"상승: {', '.join(x['ind'] for x in F['sectors']['hk'][:5])}", f"하락: {', '.join(x['ind'] for x in F['sectors']['hk'][-5:][::-1])}"]
+    extra = []
+    if br.get('hk_amt'):
+        extra.append(f"거래대금 {num(br['hk_amt'])}억 HKD")
+    if F.get('south') and F['south'].get('net') is not None:
+        extra.append(f"남향자금 순{'매수' if F['south']['net'] >= 0 else '매도'} {num(abs(F['south']['net']), 1)}억위안")
+    if extra:
+        out.append(', '.join(extra))
+
+    ht = F['hstech']
+    out += ['', f"#HSTECH {pct(I['hstech']['chg'])}"]
+    if B.get('hstech_note'):
+        out.append(B['hstech_note'])
+    ups = [nm(x[0]) for x in ht if (x[1] or 0) > 0][:5]
+    downs = [nm(x[0]) for x in ht[::-1] if (x[1] or 0) < 0][:5]
+    out.append('상승: ' + (', '.join(ups) or '없음'))
+    out.append('하락: ' + (', '.join(downs) or '없음'))
+    out.append(f"연초 대비 HSTECH {pct(I['hstech']['ytd'])}, 과창50 {pct(I['star50']['ytd'])}, TAIEX {pct(I['taiex']['ytd'])}")
+
+    out += ['', f"#상하이 {pct(I['sh']['chg'])}"]
+    if B.get('sh_up'):
+        out += [B['sh_up'], B.get('sh_down', '')]
+    else:
+        out += [f"상승: {', '.join(x['ind'] for x in F['sectors']['a'][:5])}", f"하락: {', '.join(x['ind'] for x in F['sectors']['a'][-5:][::-1])}"]
+    P = prev_day(F['date'])
+    line = f"상승 {num(br['up'])}종, 하락 {num(br['down'])}종, +9.9% 이상 {num(br['lu'])}종"
+    if br.get('amt'):
+        pa = (P or {}).get('breadth', {}).get('amt')
+        line += f". 거래대금 {jo(br['amt'])}위안" + (f"({'+' if br['amt'] - pa >= 0 else MINUS}{num(abs(br['amt'] - pa))}억)" if pa else '')
+    out.append(line)
+
+    if B.get('news'):
+        out += ['', '#핵심뉴스']
+        for i, n in enumerate(B['news']):
+            out += [n, ''] if i < len(B['news']) - 1 else [n]
+
+    tags = B.get('tags') or {}
+    for side, title, cur in (('hk', '#홍콩52주신고가', 'HKD'), ('a', '#중국52주신고가', 'CNY')):
+        h = F['highs'].get(side)
+        if not h:
+            continue
+        head = f"{title} {len(h['list'])}종"
+        if h['prev_n']:
+            head += f" (전일 {h['prev_n']}종 중 {h['kept']}종 유지)"
+        out += ['', head]
+        for x in h['list']:
+            t = tags.get(x['code']) or x['ind']
+            out.append(f"{nm(x['code'])} ({x['code']}) {pct(x['chg'])} {t}" + (f" · {x['kind']}" if x['kind'] else '') + (' · 상장 1년 미만' if x['young'] else ''))
+        if h['touch']:
+            out.append('장중 신고가 후 미달: ' + ', '.join(f"{nm(x['code'])}({x['code']})" for x in h['touch']))
+
+    cm, fr = F.get('cm') or {}, F.get('fr') or {}
+    if cm or fr:
+        out += ['', '#원자재·운임']
+        for k in ('lc', 'ps', 'si', 'cu', 'i'):
+            x = cm.get(k)
+            if x:
+                out.append(f"{x['name']} {num(x['last'])}{x['unit'].replace('위안/톤', '위안/t')} {pct(x['d1'])} (1개월 {pct(x['m1'], 1)}, 연초 {pct(x['ytd'], 1)}) {x['date'][5:].replace('-', '/')}")
+        for k in ('scfi', 'ccfi'):
+            x = fr.get(k)
+            if x:
+                out.append(f"{x['name']} {num(x['last'], 2)} 전주 대비 {pct(x['d1'])} ({x['date'][5:].replace('-', '/')} 발표)")
+        x = fr.get('bdi')
+        if x:
+            out.append(f"BDI {num(x['last'])} (1개월 {pct(x['m1'], 1)}, 1년 고점 {num(x['hi52'])})")
+    return '\n'.join(out).replace('\n\n\n', '\n\n').strip()
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    day = args[0] if args else datetime.now(KST).date().isoformat()
+    p = DAYS / f'{day}.json'
+    F = json.loads(p.read_text(encoding='utf-8'))
+    ko = KO.names()
+    B = {}
+    if '--no-llm' not in sys.argv:
+        data = llm_input(F, prev_day(day), ko)
+        prompt = '아래 자료로 오늘 정리의 글 부분을 JSON 으로 써라.\n\n' + json.dumps(data, ensure_ascii=False, separators=(',', ':'))
+        if '--dump' in sys.argv:                # 넘길 자료만 보고 싶을 때
+            (DAYS / f'{day}.prompt.txt').write_text(prompt, encoding='utf-8')
+            print('write: 프롬프트', len(prompt), '자')
+            return 0
+        try:
+            t0 = datetime.now()
+            fake = os.environ.get('CLOSE_FAKE_JSON')      # 시험: 미리 써 둔 결과로 조립만
+            B = json.loads(Path(fake).read_text(encoding='utf-8')) if fake else ask_claude(prompt)
+            print(f'write: claude {int((datetime.now() - t0).total_seconds())}초, 이름 {len(B.get("names") or {})}개')
+            if B.get('names'):
+                KO.add_names({k: v for k, v in B['names'].items() if isinstance(v, str)})
+                ko = KO.names()
+            bad = check(B, F)
+            if bad:
+                print('write: 자료에서 못 찾은 % 숫자 —', ', '.join(bad[:20]))
+            B['unverified'] = bad
+        except Exception as e:
+            print('write: 글 단계 실패 —', type(e).__name__, str(e)[:300])
+            B = {'error': str(e)[:300]}
+    text = assemble(F, B, ko)
+    F['brief'] = {k: B.get(k) for k in ('head', 'thought', 'arrows', 'hk_up', 'hk_down', 'hstech_note', 'sh_up', 'sh_down', 'news', 'tags', 'unverified', 'error') if B.get(k) is not None}
+    F['brief']['text'] = text
+    # 한글 이름을 사실 파일에도 반영(화면 히트맵·표가 쓴다)
+    for c, v in F['names'].items():
+        if ko.get(c):
+            v['ko'] = ko[c]
+    for side in ('hk', 'a'):
+        h = F['highs'].get(side)
+        if h:
+            for x in h['list'] + h['touch'] + h['lost']:
+                x['name'] = ko.get(x['code']) or x.get('cn') or x['name']
+                if (B.get('tags') or {}).get(x['code']):
+                    x['tag'] = B['tags'][x['code']]
+    p.write_text(json.dumps(F, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    (DAYS / f'{day}.txt').write_text(text, encoding='utf-8')
+    print(text)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
