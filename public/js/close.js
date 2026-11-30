@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   let X;
   try { X = await MU.get('close/index.json'); } catch (e) { return MU.fail(e); }
-  if (!X.latest) { document.querySelector('main').insertAdjacentHTML('afterbegin', '<div class="alert">아직 수집된 날이 없다 — 맥에서 <code>close_run.sh</code> 가 18:40 에 돈다.</div>'); return; }
+  if (!X.latest) { document.querySelector('main').insertAdjacentHTML('afterbegin', '<div class="alert">아직 수집된 날이 없다 — 맥에서 <code>close_run.sh</code> 가 17:40 에 돈다.</div>'); return; }
   const want = new URLSearchParams(location.search).get('d');
   const sel = $('day');
   sel.innerHTML = X.days.map(d => `<option value="${d.date}">${MU.md(d.date)}${d.head ? '' : ''}</option>`).join('');

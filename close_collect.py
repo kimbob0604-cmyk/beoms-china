@@ -1,4 +1,4 @@
-"""중화권 마감 정리 — 수집 (맥에서 매일 18:40, launchd com.kimbob.beomschina.close).
+"""중화권 마감 정리 — 수집 (맥에서 매일 17:40, launchd com.kimbob.beomschina.close).
 
   python3 close_collect.py [YYYY-MM-DD]     # → close/days/<날짜>.json (사실만, 글은 close_write.py)
 

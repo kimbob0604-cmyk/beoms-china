@@ -61,7 +61,7 @@ jobs:
       - name: DB 받기
         if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
         run: python3 sync.py pull
-      - name: 마감 정리 자료 받기 (맥이 18:40 에 올림, close_sync.py)
+      - name: 마감 정리 자료 받기 (맥이 17:40 에 올림, close_sync.py)
         if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
         run: python3 close_sync.py pull
       - name: 수집·빌드

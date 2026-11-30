@@ -14,7 +14,7 @@
 
 ## 중화권 마감 정리 (2026-11-30~)
 
-사용자가 노션 「M/D 중화권 신고가」로 손으로 쓰던 정리를 매일 자동으로. 평일 18:40 맥 launchd `com.kimbob.beomschina.close` → `close_run.sh`.
+사용자가 노션 「M/D 중화권 신고가」로 손으로 쓰던 정리를 매일 자동으로. 평일 17:40 맥 launchd `com.kimbob.beomschina.close` → `close_run.sh`.
 
 ```
 close_collect.py   수집 → close/days/<날짜>.json (사실만)
