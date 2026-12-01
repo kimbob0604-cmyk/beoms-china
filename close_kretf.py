@@ -107,9 +107,11 @@ def analyze(day=None):
         if und and under.get(und) and under[und]['chg'] is not None and aum_krw:
             r = under[und]['chg'] / 100
             base = aum_krw / (1 + L * r)                                  # 전일 규모 짐작(자금 유입이 없다고 볼 때)
-            if pd_.get('aum'):
+            if pd_.get('aum') and d.get('aum') and abs(d['aum'] / pd_['aum'] - 1) > 1e-6:
                 base = pd_['aum'] * ((prev or s)['fx'].get(cur) or fx)
                 o['flow_krw'] = aum_krw - base * (1 + L * r)
+            elif pd_.get('aum'):
+                o['stale'] = True             # TV 규모가 전일 그대로(갱신 전) — 자금을 계산하면 가짜 유출이 나온다(2026-12-01)
 
             o['rebal_krw'] = L * (L - 1) * base * r
             under[und]['rebal'] += o['rebal_krw']
@@ -143,7 +145,7 @@ def lines(A):
             continue
         u = A['under'][P[[p[0] for p in P].index(code)][3]]
         out.append(f"{r['name']}({code}) {('+' if (r['chg'] or 0) > 0 else '')}{(r['chg'] or 0):.2f}% · 규모 {r['aum_krw'] / 1e12:.2f}조원 · 조정매매 추정 {eok(r['rebal_krw'])}" +
-                   (f" · 자금 {eok(r['flow_krw'])}" if r['flow_krw'] is not None else f" · 1개월 자금 {eok(r['f1m_krw'])}"))
+                   (f" · 자금 {eok(r['flow_krw'])}" if r['flow_krw'] is not None else f" · 1개월 자금 {eok(r['f1m_krw'])}" + (' (규모 갱신 전)' if r.get('stale') else '')))
     r = R.get('513310')
     if r and r['aum_krw']:
         out.append(f"중한반도체(513310) {('+' if (r['chg'] or 0) > 0 else '')}{(r['chg'] or 0):.2f}% · 규모 {r['aum_krw'] / 1e12:.2f}조원 · 괴리 {r['prem'] or 0:+.2f}%" +
