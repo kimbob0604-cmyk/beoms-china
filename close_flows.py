@@ -198,10 +198,12 @@ def summary():
 
 def run(today, amt_today=None):
     for name, fn in (('south', south), ('margin', margin), ('yields', yields), ('cny', cny), ('taiwan', lambda: taiwan(today)), ('amount', lambda: amount(today, amt_today)), ('etf', lambda: etf(today))):
+        t0 = time.time()
         try:
             fn()
         except Exception as e:
             print(f'flows: {name} 실패 — {type(e).__name__} {str(e)[:80]}')
+        print(f'flows: {name} {time.time() - t0:.0f}초', flush=True)
         time.sleep(0.5)
     return summary()
 

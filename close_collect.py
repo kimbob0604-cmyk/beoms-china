@@ -117,7 +117,11 @@ def hist(sym, today):
     if sym.startswith('hk'):
         d = ak.stock_hk_hist_sina(symbol=sym[2:], adjust='')
     else:
-        d = ak.stock_zh_a_hist_sina(symbol=sym, start_date=(today - timedelta(days=420)).strftime('%Y%m%d'), end_date=today.strftime('%Y%m%d'), adjust='')
+        kw = dict(start_date=(today - timedelta(days=420)).strftime('%Y%m%d'), end_date=today.strftime('%Y%m%d'), adjust='')
+        try:
+            d = ak.stock_zh_a_hist_sina(symbol=sym, **kw)
+        except Exception:                 # 미국 서버에서 Sina 일봉이 가끔 시간 초과(2026-12-01) → Tencent 일봉
+            d = ak.stock_zh_a_hist_tx(symbol=sym, **kw)
     d['date'] = d['date'].astype(str).str[:10]
     return [(a, float(h), float(c), float(v or 0)) for a, h, c, v in zip(d['date'], d['high'], d['close'], d['volume'])]
 

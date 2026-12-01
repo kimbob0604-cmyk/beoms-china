@@ -1,13 +1,13 @@
 # 중화권 마감 정리 → 차이나 봇 (2026-12-01 맥 launchd 에서 옮김 — 맥이 잠들거나 네트워크가 끊겨도 돌게).
-# 부르는 곳: tick.yml 이 평일 한국 17:40 에 부르고, 아래 예약은 그게 빠질 때의 예비(이미 보냈으면 그냥 끝).
+# 부르는 곳: tick.yml 이 평일 한국 17:20 에 부르고, 아래 예약은 그게 빠질 때의 예비(이미 보냈으면 그냥 끝).
 # 상태(close/ 의 날짜별 자료·수급 이력·보낸 기록)는 릴리스 chinaclose 에 암호화해 이어 쓴다(close_sync.py).
 # 비밀값: CHINA_DB_PASS · CHINA_TG_TOKEN · CHINA_TG_CHAT · CLAUDE_CODE_OAUTH_TOKEN(글 단계, claude setup-token).
 name: close
 
 on:
   schedule:
-    - cron: '50 8 * * 1-5'      # 한국 17:50 (예비)
-    - cron: '20 9 * * 1-5'      # 한국 18:20 (예비)
+    - cron: '35 8 * * 1-5'      # 한국 17:35 (예비)
+    - cron: '5 9 * * 1-5'       # 한국 18:05 (예비)
   workflow_dispatch:
     inputs:
       day:
