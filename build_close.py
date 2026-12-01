@@ -28,8 +28,11 @@ def main():
                      'a_ret': H['a']['retention'] if H.get('a') else None, 'head': ((F.get('brief') or {}).get('head') or [None])[0]})
         (OUT / p.name).write_text(json.dumps(F, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     for old in OUT.glob('*.json'):
-        if old.name != 'index.json' and not (SRC / old.name).exists():
+        if old.name not in ('index.json', 'pairs.json') and not (SRC / old.name).exists():
             old.unlink()
+    pj = config.ROOT / 'close' / 'pairs.json'         # 중국 수급·차트 ↔ 국내 지수·섹터 페어(close_pairs.py)
+    if pj.exists():
+        (OUT / 'pairs.json').write_bytes(pj.read_bytes())
     (OUT / 'index.json').write_text(json.dumps({'days': rows[::-1], 'latest': rows[-1]['date'] if rows else None}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'build_close: {len(rows)}일')
     return rows[-1] if rows else None

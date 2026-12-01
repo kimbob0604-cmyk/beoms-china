@@ -147,6 +147,22 @@
     $('frt2').innerHTML = `<h2>BDI (건화물 운임) ${fr.bdi ? `<span class="asof">${num(fr.bdi.last, 0)} · 1개월 ${pm(fr.bdi.m1, 1)}</span>` : ''}</h2><div class="ch"></div>`;
     if (S.fr.bdi) MChart.line($('frt2').querySelector('.ch'), { series: [s2(S.fr.bdi, { color: 'var(--c3)' })], dec: 0, height: 260 });
 
+    try {                                   // 페어 (close_pairs.py, 주간)
+      const P = await MU.get('close/pairs.json');
+      const lagT = k => k ? `${k}주 선행` : '같은 주';
+      const row = r => `<tr><td class="l"><b>${esc(r.x)}</b> → ${esc(r.y)}</td><td>${lagT(r.lag)}</td><td class="${sgn(r.r)}">${r.r > 0 ? '+' : ''}${num(r.r, 2)}</td><td class="muted">${num(r.r1, 2)} / ${num(r.r2, 2)}</td><td class="muted">${r.n}</td><td class="muted">${r.q < 0.001 ? '<0.001' : num(r.q, 3)}</td><td class="small">${r.lag ? `${num(r.x_last, 1)} (z ${r.x_z > 0 ? '+' : ''}${num(r.x_z, 1)})` : ''}</td></tr>`;
+      const head = '<thead><tr><th class="l">지표 → 대상</th><th>시차</th><th>상관 r</th><th>앞 / 뒤 구간</th><th>주</th><th>q</th><th>지표 최근 주</th></tr></thead>';
+      const ok = P.rows.filter(r => r.pass), lead = ok.filter(r => r.lag > 0), co = ok.filter(r => !r.lag), rec = P.rows.filter(r => r.recent), cand = P.rows.filter(r => !r.pass && !r.recent).slice(0, 15);
+      $('pairs').innerHTML = `<h2>페어 — 중국 수급·차트 ↔ 국내 지수·섹터 <span class="asof">${esc(P.built)} 계산 · ${esc(MU.md(P.start))}~ 주간</span></h2>
+        <p class="sub">주간(금→금) 변화끼리 상관. ${P.n_tests}개 검정 중 다중검정(BH q&lt;0.05)과 앞·뒤 두 구간 같은 부호(|r|≥0.15)를 통과한 것만 위에 둔다 — 통과 ${P.n_pass}개, 그중 선행 ${P.n_lead_pass}개.</p>
+        <h3 class="sec-title">선행 (지표가 1~2주 앞섬)</h3>${lead.length ? `<div class="scroll-x"><table class="tbl">${head}<tbody>${lead.map(row).join('')}</tbody></table></div>` : '<p class="small muted">통과한 선행 관계 없음 — 주간 단위에서는 대부분 같은 주에 같이 움직인다.</p>'}
+        <h3 class="sec-title">동행 (같은 주에 같이 움직임 — 원인 아님)</h3><div class="scroll-x"><table class="tbl">${head}<tbody>${co.map(row).join('')}</tbody></table></div>
+        <h3 class="sec-title">최근 구간에서만 (앞 구간엔 없음 — 새로 생긴 관계이거나 우연)</h3>${rec.length ? `<div class="scroll-x"><table class="tbl">${head}<tbody>${rec.map(row).join('')}</tbody></table></div>` : '<p class="small muted">없음</p>'}
+        <h3 class="sec-title">지표별 가장 강한 짝</h3><div class="scroll-x"><table class="tbl">${head}<tbody>${(P.best || []).map(r => row(r).replace('<tr>', `<tr class="${r.pass ? '' : 'muted'}">`)).join('')}</tbody></table></div>
+        <details><summary class="small">통과 못 한 상위 후보 ${cand.length}개</summary><div class="scroll-x"><table class="tbl">${head}<tbody>${cand.map(row).join('')}</tbody></table></div></details>
+        <p class="note">지표: ${P.xs.map(esc).join(' · ')}. 대상: ${P.ys.map(esc).join(' · ')}. 지표 최근 주의 z = 최근 52주 평균 대비 표준편차 배수.</p>`;
+    } catch (e) { $('pairs').innerHTML = '<h2>페어</h2><p class="small muted">아직 계산 전 (close_pairs.py)</p>'; }
+
     const N = F.news || { items: [] };
     $('news').innerHTML = `<details><summary><b>뉴스 원문</b> <span class="muted small">Sina 7x24, 전일 16:30 이후 ${N.n_all ?? 0}건 중 핵심어 많은 ${N.items.length}건 (중국어)</span></summary>
       <ul class="news">${N.items.map(x => `<li><span class="muted">${esc(x.t)}</span> ${esc(x.x)}</li>`).join('')}</ul></details>`;

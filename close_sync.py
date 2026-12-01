@@ -20,7 +20,7 @@ def push():
     pw = sync.password()
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode='w:xz') as t:
-        for p in sorted(DIR.glob('days/*.json')) + [DIR / 'freight.csv', DIR / 'bdi.csv']:
+        for p in sorted(DIR.glob('days/*.json')) + [DIR / 'freight.csv', DIR / 'bdi.csv', DIR / 'pairs.json']:
             if p.exists():
                 t.add(p, arcname=p.relative_to(DIR).as_posix())
     blob = sync.seal(pw, buf.getvalue())

@@ -10,6 +10,7 @@ export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
   if [ $rc -eq 3 ]; then echo "휴장 — 끝"; exit 0; fi
   if [ $rc -ne 0 ]; then echo "수집 실패($rc) — 5분 뒤 다시"; sleep 300; .venv/bin/python close_collect.py || { echo "수집 두 번 실패 — 끝"; exit 1; }; fi
   .venv/bin/python close_write.py | tail -3
+  .venv/bin/python close_pairs.py | head -1
   .venv/bin/python build_close.py
   .venv/bin/python close_send.py
   if .venv/bin/python close_sync.py push; then

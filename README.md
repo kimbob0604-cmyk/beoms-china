@@ -30,3 +30,4 @@ close_sync.py      → 릴리스 chinaclose 에 암호화해 올림(저장소가
 - 종목 한글 표기: `close_ko.py` SEED(노션에서 쓰던 표기) + `inputs/name_ko.json`(글 단계가 새로 옮긴 것).
 - 손으로 다시: `.venv/bin/python close_send.py <날짜> --again`, 시험 발송 `--test`, 글 없이 `close_write.py --no-llm`.
 - 차트북(2026-12-01~, `close_charts.py` · `close_flows.py`): 범스 매크로 chartbook 꼴로 연초 대비 · 남향자금(누적·일별) · A주 신용잔고 · A주 거래대금 · 미중 10년 금리차와 위안 · 대만 3대 기관 · 탄산리튬(50·200일선) · 운임(BDI·SCFI). 히트맵 3장과 함께 봇에 사진 묶음으로. 이력은 `close/flow/*.csv`(대만은 실행마다 30일치씩 채움, 거래대금은 매일 쌓음).
+- 페어(2026-12-01~, `close_pairs.py`): 중국 수급·차트(남향·ETF 순설정·신용잔고·금리차·위안·리튬·구리·BDI·홍콩·중국·대만 지수) ↔ 국내 KOSPI·KOSDAQ·섹터 ETF 12개, 주간(금→금) 같은 주·1·2주 선행. 유의 = BH q<0.05 + 앞뒤 두 구간 같은 부호·|r|≥0.15. '최근만' = 뒤 구간에서만 강함. 화면 '중화권 마감' 페어 칸, 봇은 금요일에 차트 1장(`close_send.py --pairs` 로 언제든).

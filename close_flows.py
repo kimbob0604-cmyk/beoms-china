@@ -116,6 +116,52 @@ def amount(today, amt_today):
     # 과거치는 동방재부 일봉(push2)뿐인데 자주 막히고, 막히면 akshare 가 수십 분 기다린다(2026-12-01) → 매일 쌓기만 한다
 
 
+# 중국 ETF 순설정(좌수 변화 × 종가) — 상해거래소 ETF 일별 좌수(akshare fund_etf_scale_sse) + Sina ETF 일봉
+ETF = {
+    'etf_broad': ('광역지수 ETF(국가대 프록시)', ['510300', '510310', '510330', '510050', '510500', '512100', '588000', '588080']),
+    'etf_chip': ('반도체 ETF', ['512480', '512760', '588200']),
+    'etf_hk': ('홍콩·중개 ETF(본토 상장)', ['513180', '513130', '513050', '513330']),
+}
+SHARES = DIR / 'etf_shares.json'
+
+
+def etf(today, limit=40):
+    import json as _j
+    import akshare as ak
+    have = _j.loads(SHARES.read_text()) if SHARES.exists() else {}
+    want = {c for _, cs in ETF.values() for c in cs}
+    todo = [d for d in (today - timedelta(days=i) for i in range(730)) if d.weekday() < 5 and d.isoformat() not in have][:limit]
+    for d in todo:
+        try:
+            x = ak.fund_etf_scale_sse(date=d.strftime('%Y%m%d'))
+        except Exception:
+            time.sleep(2)
+            continue
+        have[d.isoformat()] = {str(c): float(v) for c, v in zip(x['基金代码'], x['基金份额']) if str(c) in want} if len(x) else {}
+        time.sleep(0.6)
+    DIR.mkdir(parents=True, exist_ok=True)
+    SHARES.write_text(_j.dumps(have, separators=(',', ':')))
+    px = {}
+    for c in want:
+        try:
+            h = ak.fund_etf_hist_sina(symbol='sh' + c)
+            px[c] = dict(zip(h['date'].astype(str).str[:10], h['close'].astype(float)))
+        except Exception:
+            pass
+        time.sleep(0.3)
+    days = sorted(k for k, v in have.items() if v)
+    for key, (_, codes) in ETF.items():
+        rows = {}
+        for a, b in zip(days, days[1:]):
+            tot, ok = 0.0, False
+            for c in codes:
+                if c in have[a] and c in have[b] and px.get(c, {}).get(b):
+                    tot += (have[b][c] - have[a][c]) * px[c][b] / 1e8
+                    ok = True
+            if ok:
+                rows[b] = round(tot, 2)
+        save(key, rows)                       # 좌수 파일에서 매번 다시 계산
+
 def series(name, start=None):
     rows = load(name)
     L = sorted(rows.items())
@@ -139,12 +185,17 @@ def summary():
     s = {'date': d[-1], 'last': v[-1], 'sum5': round(sum(v[-5:]), 1), 'sum20': round(sum(v[-20:]), 1), 'ytd': round(sum(x for a, x in zip(d, v) if a[:4] == d[-1][:4]), 0)} if v else None
     d, v = series('tw_total')
     tw = {'date': d[-1], 'last': v[-1], 'sum5': round(sum(v[-5:]), 1), 'sum20': round(sum(v[-20:]), 1)} if v else None
+    etfs = {}
+    for k, (nm, _) in ETF.items():
+        d, v = series(k)
+        if v:
+            etfs[k] = {'name': nm, 'date': d[-1], 'last': v[-1], 'sum5': round(sum(v[-5:]), 1), 'sum20': round(sum(v[-20:]), 1)}
     return {'south': s, 'margin': last('margin', {'d1': 1, 'd5': 5, 'd20': 20}), 'cn10': last('cn10', {'d5': 5}), 'us10': last('us10', {'d5': 5}),
-            'spread': last('spread', {'d20': 20}), 'cny': last('cny', {'d5': 5}), 'tw': tw, 'amt': last('amt', {'d1': 1}), 'unit': {'south': '억(동방재부)', 'margin': '억위안', 'tw': '억 대만달러', 'amt': '억위안'}}
+            'spread': last('spread', {'d20': 20}), 'cny': last('cny', {'d5': 5}), 'tw': tw, 'etf': etfs, 'amt': last('amt', {'d1': 1}), 'unit': {'south': '억(동방재부)', 'margin': '억위안', 'tw': '억 대만달러', 'amt': '억위안'}}
 
 
 def run(today, amt_today=None):
-    for name, fn in (('south', south), ('margin', margin), ('yields', yields), ('cny', cny), ('taiwan', lambda: taiwan(today)), ('amount', lambda: amount(today, amt_today))):
+    for name, fn in (('south', south), ('margin', margin), ('yields', yields), ('cny', cny), ('taiwan', lambda: taiwan(today)), ('amount', lambda: amount(today, amt_today)), ('etf', lambda: etf(today))):
         try:
             fn()
         except Exception as e:

@@ -13,7 +13,7 @@ import shutil
 import sys
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -119,6 +119,11 @@ def main():
             matplotlib.use('Agg')
             import close_charts
             shots += close_charts.draw(day)
+            if date.fromisoformat(day).weekday() == 4 or '--pairs' in sys.argv:     # 페어는 주간 자료라 금요일에만
+                import close_pairs
+                pc = close_pairs.chart(json.loads((DIR / 'pairs.json').read_text(encoding='utf-8')))
+                if pc:
+                    shots.append(pc)
         except Exception as e:
             print('send: 차트북 실패 —', type(e).__name__, str(e)[:120])
         for k in range(0, len(shots), 10):   # 텔레그램 사진 묶음은 10장까지
