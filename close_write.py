@@ -129,7 +129,9 @@ def llm_input(F, P, ko):
     data = {
         'date': F['date'], 'traded': F['traded'],
         'idx': F['idx'], 'ref': F['ref'], 'breadth_a': F['breadth'], 'southbound': F['south'], 'taiwan_3inst': F['tw'],
-        'flows_history': F.get('flows'),          # 남향 5·20일 합, 신용잔고 변화, 미중 금리차, 위안, 대만 기관 5·20일 합
+        'flows_history': F.get('flows'),
+        'korea_linked_etf': [{k: r.get(k) for k in ('code', 'name', 'chg', 'aum_krw', 'flow_krw', 'rebal_krw', 'f1m_krw', 'prem')} for r in (F.get('kretf') or {}).get('rows', [])],   # 원 단위, 조정매매·자금은 추정
+        'korea_linked_under': (F.get('kretf') or {}).get('under'),          # 남향 5·20일 합, 신용잔고 변화, 미중 금리차, 위안, 대만 기관 5·20일 합
         'hk_sectors_top': lead(S['hk'][:10]), 'hk_sectors_bottom': lead(S['hk'][-10:]),
         'a_sectors_top': lead(S['a'][:12]), 'a_sectors_bottom': lead(S['a'][-12:]),
         'hk_bigcap_movers': {k: [f'{nm(x[0])}({x[0]}) {pct(x[1])} 시총{x[2]}B {x[3]}' for x in v] for k, v in F['movers']['hk'].items()},
@@ -260,6 +262,14 @@ def assemble(F, B, ko):
         pa = (P or {}).get('breadth', {}).get('amt')
         line += f". 거래대금 {jo(br['amt'])}위안" + (f"({'+' if br['amt'] - pa >= 0 else MINUS}{num(abs(br['amt'] - pa))}억)" if pa else '')
     out.append(line)
+
+    try:                                       # 한국 연계 ETF (close_kretf.py, 숫자는 코드가)
+        import close_kretf
+        L = close_kretf.lines(F.get('kretf'))
+        if L:
+            out += [''] + L
+    except Exception:
+        pass
 
     if B.get('news'):
         out += ['', '#핵심뉴스']

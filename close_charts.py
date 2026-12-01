@@ -361,7 +361,84 @@ def ch_freight(F, T):
     return fig, f"BDI {fv(b.iloc[-1])}, {note}"
 
 
-CHARTS = [('ytd', ch_ytd), ('south', ch_south), ('margin', ch_margin), ('amount', ch_amount), ('rates', ch_rates), ('taiwan', ch_taiwan), ('lithium', ch_lithium), ('freight', ch_freight)]
+def ch_kretf(F, T):
+    """한국 연계 ETF: 상품별 1개월·3개월·연초 자금(억원, TradingView) + 아래 = 오늘 삼성·하이닉스 노출 변화 추정"""
+    import close_kretf as K
+    A = F.get('kretf') or K.analyze(F['date'])
+    if not A:
+        return None
+    rows = [r for r in A['rows'] if r['code'] in ('7709', '7747', '513310', '159687', '3121', '3431') and r['aum_krw']]
+    fig = canvas(T, '한국 연계 ETF — 중국·홍콩 상장, 한국 주식으로 가는 돈', '상품별 자금 유출입(억원, 1개월·3개월·연초) · 아래 = 오늘 삼성·하이닉스 노출 변화 추정')
+    ax = fig.add_axes([0.065, 0.42, 0.87, 0.445])
+    bx = fig.add_axes([0.12, 0.085, 0.80, 0.19])
+    style(ax, T)
+    style(bx, T, right=False)
+    f513 = flow('etf_kr', 1.2)                 # 513310 은 TV 자금 칸이 비어 상해거래소 좌수로 계산한 설정액(억위안 → 억원)
+    import close_kretf as K2
+    fxc = (K2.load().get(A['date']) or {}).get('fx', {}).get('CNY') or 199
+    if len(f513):
+        last = f513.index[-1]
+        for r in rows:
+            if r['code'] == '513310':
+                r['f1m_krw'] = f513[f513.index > last - pd.Timedelta(days=30)].sum() * 1e8 * fxc
+                r['f3m_krw'] = f513[f513.index > last - pd.Timedelta(days=91)].sum() * 1e8 * fxc
+                r['fytd_krw'] = f513[f513.index >= f'{last.year}-01-01'].sum() * 1e8 * fxc
+    x = np.arange(len(rows))
+    wdt = 0.26
+    for i, (k, nm) in enumerate((('f1m_krw', '1개월'), ('f3m_krw', '3개월'), ('fytd_krw', '연초 이후'))):
+        v = [(r.get(k) or 0) / 1e8 for r in rows]
+        bb = ax.bar(x + (i - 1) * wdt, v, width=wdt, color=T['c'][i], alpha=0.85, label=nm)
+        for xx, vv in zip(x + (i - 1) * wdt, v):
+            if abs(vv) >= 300:
+                ax.text(xx, vv, f'{vv:+,.0f}', ha='center', va='bottom' if vv >= 0 else 'top', fontsize=8.5, color=T['fg'])
+    ax.axhline(0, color=T['muted'], lw=0.8)
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"{r['name']}\n({r['code']}) 규모 {r['aum_krw'] / 1e12:.2f}조" for r in rows], fontsize=9.5, color=T['fg'])
+    leg(ax, T, None, loc='upper right')
+    u = A['under']
+    names = [f"{v['name']}\n조정매매" for v in u.values()] + [f"{v['name']}\n자금×배수" for v in u.values()]
+    vals = [v['rebal'] / 1e8 for v in u.values()] + [v['flow_exp'] / 1e8 for v in u.values()]
+    bx.barh(np.arange(len(vals)), vals, color=[T['up'] if v >= 0 else T['down'] for v in vals], alpha=0.8)
+    bx.set_yticks(np.arange(len(vals)))
+    bx.set_yticklabels(names, fontsize=8.5, color=T['fg'])
+    bx.axvline(0, color=T['muted'], lw=0.8)
+    for i, v in enumerate(vals):
+        bx.text(v, i, f' {v:+,.0f}억 ', va='center', ha='left' if v >= 0 else 'right', fontsize=9, color=T['fg'])
+    bx.text(0.003, 1.04, f"{md(A['date'])} 노출 변화 추정(억원) — 2배 상품의 그날 조정 매매 = 2 × 규모 × 기초자산 등락률" + ('' if A.get('prev') else ' · 자금은 내일부터(전일 규모 필요)'),
+            transform=bx.transAxes, fontsize=10, color=T['fg'], va='bottom')
+    note = ' · '.join(f"{v['name']} {v['total'] / 1e8:+,.0f}억" + (f"(거래대금의 {v['pct_amt']:+.1f}%)" if v.get('pct_amt') is not None else '') for v in u.values())
+    foot(fig, T, 'TradingView · 상해거래소 · 계산은 추정', note)
+    return fig, f"한국 연계 ETF 노출 변화 추정: {note}"
+
+
+def ch_513310(F, T):
+    """중한반도체 ETF(513310) 설정·환매 누적(상해거래소 좌수 × 가격) + SK하이닉스"""
+    f = flow('etf_kr', 2.2)
+    if len(f) < 30:
+        return None
+    cum = f.cumsum()
+    fig = canvas(T, '중한반도체 ETF(513310) 설정·환매', '누적 순설정(억위안, 왼쪽 — 새 좌수만 한국 주식 매수로 이어짐) · SK하이닉스(오른쪽) · 아래 = 일별 순설정(최근 60거래일)')
+    ax, bx = two_panels(fig, T)
+    ax.tick_params(right=False, labelright=False)
+    rx = ax.twinx()
+    style(rx, T)
+    rx.grid(False)
+    hs = [ax.plot(cum.index, cum.values, color=T['c'][0], lw=1.8, label=lab('누적 순설정 (억위안)', cum))[0]]
+    try:
+        import yfinance as yf
+        h = yf.download('000660.KS', start=str(cum.index[0].date()), progress=False, auto_adjust=True)['Close'].squeeze().dropna()
+        hs.append(rx.plot(h.index, h.values, color=T['c'][1], lw=1.3, label=lab('SK하이닉스 (오른쪽)', h))[0])
+    except Exception:
+        pass
+    xdates(ax, cum.index[0], cum.index[-1])
+    leg(ax, T, hs)
+    bars(bx, T, f, f"일별 순설정(억위안) · 오늘 {sp(f.iloc[-1], '억', 1)} · 20일 합 {sp(f.iloc[-20:].sum(), '억', 0)}", n=60)
+    note = f"20일 {sp(f.iloc[-20:].sum(), '억위안', 0)} · 연초 이후 {sp(f[f.index >= F['date'][:4]].sum(), '억위안', 0)} · 한국 비중 약 절반(3분기 보고 상위: 하이닉스 14.9%·삼성 14.0%)"
+    foot(fig, T, '상해거래소 ETF 좌수 · Sina · Yahoo', note)
+    return fig, f"513310 순설정 {note}"
+
+
+CHARTS = [('ytd', ch_ytd), ('south', ch_south), ('margin', ch_margin), ('amount', ch_amount), ('rates', ch_rates), ('taiwan', ch_taiwan), ('kretf', ch_kretf), ('k513310', ch_513310), ('lithium', ch_lithium), ('freight', ch_freight)]
 
 
 def draw(day, light=False):

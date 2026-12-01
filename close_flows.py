@@ -121,6 +121,7 @@ ETF = {
     'etf_broad': ('광역지수 ETF(국가대 프록시)', ['510300', '510310', '510330', '510050', '510500', '512100', '588000', '588080']),
     'etf_chip': ('반도체 ETF', ['512480', '512760', '588200']),
     'etf_hk': ('홍콩·중개 ETF(본토 상장)', ['513180', '513130', '513050', '513330']),
+    'etf_kr': ('중한반도체 ETF(513310)', ['513310']),        # 2026-12-01 한국 연계 ETF 추적
 }
 SHARES = DIR / 'etf_shares.json'
 
@@ -130,7 +131,8 @@ def etf(today, limit=40):
     import akshare as ak
     have = _j.loads(SHARES.read_text()) if SHARES.exists() else {}
     want = {c for _, cs in ETF.values() for c in cs}
-    todo = [d for d in (today - timedelta(days=i) for i in range(730)) if d.weekday() < 5 and d.isoformat() not in have][:limit]
+    # 빈 날 + 새로 넣은 종목이 빠진 날(자료가 있던 날만) — 새 종목을 추가하면 과거치를 다시 받는다
+    todo = [d for d in (today - timedelta(days=i) for i in range(730)) if d.weekday() < 5 and (d.isoformat() not in have or (have[d.isoformat()] and not want <= set(have[d.isoformat()]) and any(c not in have[d.isoformat()] for c in ETF['etf_kr'][1])))][:limit]
     for d in todo:
         try:
             x = ak.fund_etf_scale_sse(date=d.strftime('%Y%m%d'))

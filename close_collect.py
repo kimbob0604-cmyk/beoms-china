@@ -508,6 +508,11 @@ def main():
         F['flows'] = close_flows.run(today, F['breadth'].get('amt') if tr['a'] else None)
     except Exception as e:
         log('수급 이력 실패', type(e).__name__, str(e)[:80])
+    try:                                      # 한국 연계 ETF(7709·7747·513310 등, close_kretf.py)
+        import close_kretf
+        F['kretf'] = close_kretf.run(today.isoformat())
+    except Exception as e:
+        log('한국 연계 ETF 실패', type(e).__name__, str(e)[:80])
 
     cm = commodities()
     fr = freight(DIR / 'freight.csv')
