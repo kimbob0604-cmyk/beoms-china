@@ -170,11 +170,12 @@ def llm_input(F, P, ko):
 def ask_claude(prompt, timeout=900):
     tok = config.key('CLAUDE_CODE_OAUTH_TOKEN')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ANTHROPIC'))}
-    env.update({'HOME': os.path.expanduser('~'), 'PATH': f"{os.path.expanduser('~/.local/bin')}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"})
+    env.update({'HOME': os.path.expanduser('~'), 'PATH': f"{os.path.expanduser('~/.local/bin')}:/opt/homebrew/bin:/usr/local/bin:{os.environ.get('PATH', '/usr/bin:/bin')}"})
     if tok:
         env['CLAUDE_CODE_OAUTH_TOKEN'] = tok
     exe = os.path.expanduser('~/.local/bin/claude')
-    cmd = [exe if os.path.exists(exe) else 'claude', '-p', '--model', os.environ.get('CLOSE_MODEL', 'opus'), '--output-format', 'text', '--tools', '',
+    import shutil
+    cmd = [exe if os.path.exists(exe) else (shutil.which('claude') or 'claude'), '-p', '--model', os.environ.get('CLOSE_MODEL', 'opus'), '--output-format', 'text', '--tools', '',
            '--strict-mcp-config', '--no-session-persistence', '--system-prompt', STYLE]
     r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=env, cwd='/tmp')
     out = (r.stdout or '').strip()

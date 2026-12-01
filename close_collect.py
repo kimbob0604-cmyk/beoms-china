@@ -421,7 +421,18 @@ def news(today):
 
 # ── 본체 ─────────────────────────────────────────────────────────────────
 def traded(today):
-    q = sina_quotes(['hkHSI', 'sh000001'])
+    """그날 홍콩·A주가 열렸는지 — Sina 지수 시세의 날짜. 접속이 안 되면 휴장으로 보지 않고 평일은 열린 것으로 본다
+    (2026-12-01 17:40 에 Sina 접속이 한 번 끊겨 휴장으로 잘못 끝난 일이 있었다)"""
+    q = {}
+    for i in range(4):
+        q = sina_quotes(['hkHSI', 'sh000001'])
+        if q.get('hkHSI') or q.get('sh000001'):
+            break
+        time.sleep(15 * (i + 1))
+    if not q:
+        wk = today.weekday() < 5
+        log('거래일: Sina 응답 없음 → 평일이면 열린 것으로 본다')
+        return {'hk': wk, 'a': wk, 'hk_day': '', 'a_day': '', 'hk_amt': None, 'guess': True}
     hk = q.get('hkHSI') or []
     a = q.get('sh000001') or []
     hk_day = (hk[17] if len(hk) > 17 else '').replace('/', '-')

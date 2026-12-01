@@ -20,7 +20,8 @@ def push():
     pw = sync.password()
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode='w:xz') as t:
-        for p in sorted(DIR.glob('days/*.json')) + [DIR / 'freight.csv', DIR / 'bdi.csv', DIR / 'pairs.json']:
+        keep = sorted(DIR.glob('days/*.json')) + sorted(DIR.glob('days/*.txt')) + sorted(DIR.glob('flow/*'))     # 클라우드가 이어 쓸 상태 전부(2026-12-01)
+        for p in [x for x in keep if not x.name.endswith('.prompt.txt')] + [DIR / n for n in ('freight.csv', 'bdi.csv', 'pairs.json', 'sent.json', 'kr.csv')]:
             if p.exists():
                 t.add(p, arcname=p.relative_to(DIR).as_posix())
     blob = sync.seal(pw, buf.getvalue())

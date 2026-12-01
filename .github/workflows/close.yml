@@ -1,0 +1,68 @@
+# 중화권 마감 정리 → 차이나 봇 (2026-12-01 맥 launchd 에서 옮김 — 맥이 잠들거나 네트워크가 끊겨도 돌게).
+# 부르는 곳: tick.yml 이 평일 한국 17:40 에 부르고, 아래 예약은 그게 빠질 때의 예비(이미 보냈으면 그냥 끝).
+# 상태(close/ 의 날짜별 자료·수급 이력·보낸 기록)는 릴리스 chinaclose 에 암호화해 이어 쓴다(close_sync.py).
+# 비밀값: CHINA_DB_PASS · CHINA_TG_TOKEN · CHINA_TG_CHAT · CLAUDE_CODE_OAUTH_TOKEN(글 단계, claude setup-token).
+name: close
+
+on:
+  schedule:
+    - cron: '50 8 * * 1-5'      # 한국 17:50 (예비)
+    - cron: '20 9 * * 1-5'      # 한국 18:20 (예비)
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 날짜(YYYY-MM-DD, 비우면 오늘)
+        default: ''
+      again:
+        description: 이미 보냈어도 다시 보낸다
+        type: boolean
+        default: false
+      dry:
+        description: 시험 — 수집·글·차트만, 보내지도 올리지도 않음
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: close
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      TZ: Asia/Seoul
+      GH_TOKEN: ${{ github.token }}
+      CHINA_DB_PASS: ${{ secrets.CHINA_DB_PASS }}
+      CHINA_TG_TOKEN: ${{ secrets.CHINA_TG_TOKEN }}
+      CHINA_TG_CHAT: ${{ secrets.CHINA_TG_CHAT }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      DAY: ${{ inputs.day }}
+      AGAIN: ${{ inputs.again && '1' || '' }}
+      DRY: ${{ inputs.dry && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -q -r requirements.txt
+      - name: 한글 글꼴·Claude Code
+        run: |
+          sudo apt-get install -y -qq fonts-nanum >/dev/null 2>&1 || true
+          npm install -g -q @anthropic-ai/claude-code >/dev/null 2>&1 && claude --version || echo "claude 설치 실패 — 숫자판만"
+      - name: 실행
+        run: bash close_cloud.sh
+      - name: 새 종목 한글 표기 올리기
+        if: ${{ !inputs.dry }}
+        run: |
+          git config user.name "beoms-china-bot"; git config user.email "actions@users.noreply.github.com"
+          git add inputs/name_ko.json
+          git diff --cached --quiet || { git commit -q -m "마감 정리: 종목 한글 표기 추가 $(date +%F)" && git pull -q --rebase && git push -q; }
+      - name: 로그
+        if: always()
+        run: tail -60 logs/close.log || true
