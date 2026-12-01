@@ -129,6 +129,7 @@ def llm_input(F, P, ko):
     data = {
         'date': F['date'], 'traded': F['traded'],
         'idx': F['idx'], 'ref': F['ref'], 'breadth_a': F['breadth'], 'southbound': F['south'], 'taiwan_3inst': F['tw'],
+        'flows_history': F.get('flows'),          # 남향 5·20일 합, 신용잔고 변화, 미중 금리차, 위안, 대만 기관 5·20일 합
         'hk_sectors_top': lead(S['hk'][:10]), 'hk_sectors_bottom': lead(S['hk'][-10:]),
         'a_sectors_top': lead(S['a'][:12]), 'a_sectors_bottom': lead(S['a'][-12:]),
         'hk_bigcap_movers': {k: [f'{nm(x[0])}({x[0]}) {pct(x[1])} 시총{x[2]}B {x[3]}' for x in v] for k, v in F['movers']['hk'].items()},

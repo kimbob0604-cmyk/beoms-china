@@ -503,6 +503,11 @@ def main():
     F['heat'] = heat
     F['south'] = southbound()
     F['tw'] = taiwan(today)
+    try:                                      # 수급·매크로 이력(차트북용, close_flows.py)
+        import close_flows
+        F['flows'] = close_flows.run(today, F['breadth'].get('amt') if tr['a'] else None)
+    except Exception as e:
+        log('수급 이력 실패', type(e).__name__, str(e)[:80])
 
     cm = commodities()
     fr = freight(DIR / 'freight.csv')

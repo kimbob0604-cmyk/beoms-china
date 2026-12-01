@@ -29,3 +29,4 @@ close_sync.py      → 릴리스 chinaclose 에 암호화해 올림(저장소가
 - 글 단계 인증: `CLAUDE_CODE_OAUTH_TOKEN` (.env). 터미널에서 `claude setup-token` 으로 받는다. 없거나 실패하면 숫자판만 보낸다.
 - 종목 한글 표기: `close_ko.py` SEED(노션에서 쓰던 표기) + `inputs/name_ko.json`(글 단계가 새로 옮긴 것).
 - 손으로 다시: `.venv/bin/python close_send.py <날짜> --again`, 시험 발송 `--test`, 글 없이 `close_write.py --no-llm`.
+- 차트북(2026-12-01~, `close_charts.py` · `close_flows.py`): 범스 매크로 chartbook 꼴로 연초 대비 · 남향자금(누적·일별) · A주 신용잔고 · A주 거래대금 · 미중 10년 금리차와 위안 · 대만 3대 기관 · 탄산리튬(50·200일선) · 운임(BDI·SCFI). 히트맵 3장과 함께 봇에 사진 묶음으로. 이력은 `close/flow/*.csv`(대만은 실행마다 30일치씩 채움, 거래대금은 매일 쌓음).

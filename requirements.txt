@@ -6,3 +6,4 @@ akshare>=1.20
 cryptography>=42
 playwright
 scipy
+matplotlib

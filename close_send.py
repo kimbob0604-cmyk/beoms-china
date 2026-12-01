@@ -25,7 +25,7 @@ KST = timezone(timedelta(hours=9))
 DIR = config.ROOT / 'close'
 SHOT = DIR / '_shots'
 SENT = DIR / 'sent.json'
-SHOTS = [('hm-hsi', 'HSI 히트맵'), ('hm-hstech', 'HSTECH 히트맵'), ('hm-csi300', 'CSI300 히트맵'), ('ytd', '연초 대비 수익률'), ('lc', '탄산리튬 선물'), ('frt2', 'BDI'), ('frt', 'SCFI · CCFI')]
+SHOTS = [('hm-hsi', 'HSI 히트맵'), ('hm-hstech', 'HSTECH 히트맵'), ('hm-csi300', 'CSI300 히트맵')]     # 나머지 차트는 close_charts.py(차트북)
 
 
 def tg(method, **kw):
@@ -113,12 +113,20 @@ def main():
             ok = False
             break
     if ok and '--no-photo' not in sys.argv:
-        shots = shoot(day)
-        if shots:
+        shots = shoot(day)                   # 히트맵 3장(화면 캡처)
+        try:                                 # 차트북(범스 매크로 꼴, close_charts.py)
+            import matplotlib
+            matplotlib.use('Agg')
+            import close_charts
+            shots += close_charts.draw(day)
+        except Exception as e:
+            print('send: 차트북 실패 —', type(e).__name__, str(e)[:120])
+        for k in range(0, len(shots), 10):   # 텔레그램 사진 묶음은 10장까지
+            part = shots[k:k + 10]
             files, media = {}, []
-            for i, (f, cap) in enumerate(shots):
+            for i, (f, cap) in enumerate(part):
                 files[f'p{i}'] = (f.name, f.read_bytes(), 'image/png')
-                media.append({'type': 'photo', 'media': f'attach://p{i}', 'caption': cap})
+                media.append({'type': 'photo', 'media': f'attach://p{i}', 'caption': cap[:1000]})
             r = tg('sendMediaGroup', data={'chat_id': chat, 'media': json.dumps(media, ensure_ascii=False)}, files=files)
             if not r or r.status_code != 200:
                 print('send: 사진 묶음 실패', r and r.status_code, r and r.text[:200])
