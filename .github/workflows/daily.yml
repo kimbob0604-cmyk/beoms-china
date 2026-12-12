@@ -66,7 +66,13 @@ jobs:
         run: python3 close_sync.py pull
       - name: 수집·빌드
         if: ${{ inputs.dry || steps.fresh.outputs.skip != 'true' }}
-        run: python3 run_daily.py; tail -40 logs/*.log
+        # 기본 셸이 bash -e 라 수집이 실패하면 뒤의 tail 이 안 돌아 원인을 못 봤다 → 실패해도 로그를 찍고, 종료 코드는 그대로 돌려준다.
+        # 로그가 평소 40줄 안팎이고 hog 가 맨 앞이라, 실패한 때는 사유 줄이 잘리지 않게 200줄을 찍는다
+        run: |
+          rc=0; python3 run_daily.py || rc=$?
+          n=40; [ "$rc" -eq 0 ] || n=200
+          tail -n "$n" logs/*.log || true
+          exit "$rc"
       - name: 알림 미리보기
         if: ${{ inputs.preview }}
         run: python3 alert.py --preview
