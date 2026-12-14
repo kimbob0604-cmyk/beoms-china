@@ -24,7 +24,7 @@
   const MN = D.manual || [];
   document.getElementById('vol').insertAdjacentHTML('afterend', `<section class="card"><h2>민간 자료 — 개발사 판매·중점 도시 거래 (손입력)</h2>
     <p class="sub">IB 가 통계국보다 2주 빨리 보는 숫자: 中指·克而瑞의 100대 개발사 매출(매달 1일쯤), 克而瑞 50개 중점 도시 거래 면적. 원자료는 유료라 매달 기사 숫자를 <code>inputs/property_hf.csv</code> 에 넣는다.</p>
-    ${MN.length ? `<table class="tbl"><thead><tr><th>월</th><th>100대 개발사 누계 (억 위안)</th><th>전년비</th><th>50개 도시 거래 면적 전년비</th><th class="l">출처</th></tr></thead><tbody>${MN.slice().reverse().map(x => `<tr><td>${esc(MU.md(x.date))}</td><td>${x.top100_ytd == null ? '–' : num(x.top100_ytd, 1)}</td><td>${pm(x.top100_ytd_yoy, 1)}</td><td class="${MU.sgn(x.city50_area_yoy)}">${pm(x.city50_area_yoy, 1)}</td><td class="l small muted">${esc(x.src || '')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">아직 없음</p>'}
+    ${MN.length ? `<div class="scroll-x"><table class="tbl"><thead><tr><th>월</th><th>100대 개발사 누계 (억 위안)</th><th>전년비</th><th>50개 도시 거래 면적 전년비</th><th class="l">출처</th></tr></thead><tbody>${MN.slice().reverse().map(x => `<tr><td>${esc(MU.md(x.date))}</td><td>${x.top100_ytd == null ? '–' : num(x.top100_ytd, 1)}</td><td>${pm(x.top100_ytd_yoy, 1)}</td><td class="${MU.sgn(x.city50_area_yoy)}">${pm(x.city50_area_yoy, 1)}</td><td class="l small muted">${esc(x.src || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">아직 없음</p>'}
     <p class="note">30개 도시 매일 거래(각 도시 주택국 사이트)는 Wind 가 모아 파는 자료라 무료 자동 수집을 못 했다.</p></section>`);
   const ks = [['inv', '개발투자'], ['start', '신규 착공'], ['sales_area', '판매 면적'], ['sales_val', '판매액'], ['funds', '개발사 조달 자금']];
   $('vol').innerHTML = `<h2>물량 — 투자·착공·판매·자금 (누계 전년비) ${asof(g('inv').date, 75)}</h2>
