@@ -25,8 +25,12 @@ wait_net() {
   .venv/bin/python collect_moa.py --export
   git add inputs/hog_daily.csv inputs/moa_weekly.csv
   if ! git diff --cached --quiet; then
-    git commit -q -m "맥 수집 $(date '+%F %H:%M'): 돼지 현물·농업농촌부 주간 (미국 서버에서 막히는 출처)" && git pull -q --rebase && git push -q && echo "올림"
+    git commit -q -m "맥 수집 $(date '+%F %H:%M'): 돼지 현물·농업농촌부 주간 (미국 서버에서 막히는 출처)"
   else
     echo "바뀐 것 없음"
+  fi
+  # 지난번에 못 올린 커밋도 여기서 다시 올린다
+  if [[ -n "$(git log '@{u}..' --oneline 2>/dev/null)" ]]; then
+    git pull -q --rebase && git push -q && echo "올림" || echo "올리기 실패, 다음 실행에서 다시"
   fi
 } >> logs/mac_export.log 2>&1
