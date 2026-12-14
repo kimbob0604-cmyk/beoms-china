@@ -146,6 +146,8 @@ a.lnk { text-decoration: underline; text-underline-offset: 2px; }
   .lkrow { overflow-x: auto; }
   .scroll-x > .tbl td.l { min-width: 160px; } .regime { grid-template-columns: 60px 1fr 1fr; }
 }
+/* 아주 좁은 화면: 첫 화면 신호표 머리말 줄바꿈 */
+@media (max-width: 360px) { .tbl th, .tbl td.l { white-space: normal; } .tbl td, .tbl th { padding-left: 4px; padding-right: 4px; } }
 
 /* 3단계: z-점수 막대 · 나라 칩 · 행사가별 미결제 막대 */
 .zbar { position: relative; display: inline-block; width: 120px; height: 6px; border-radius: 3px; background: var(--chip); vertical-align: middle; margin: 0 8px; }
