@@ -30,7 +30,13 @@ wait_net() {
     echo "바뀐 것 없음"
   fi
   # 지난번에 못 올린 커밋도 여기서 다시 올린다
-  if [[ -n "$(git log '@{u}..' --oneline 2>/dev/null)" ]]; then
-    git pull -q --rebase && git push -q && echo "올림" || echo "올리기 실패, 다음 실행에서 다시"
+  # 다른 커밋(승인 전 병합 등)이 섞여 있으면 자동으로 올리지 않는다
+  local ahead=$(git log '@{u}..' --format=%s 2>/dev/null)
+  if [[ -n $ahead ]]; then
+    if print -r -- "$ahead" | grep -qv '^맥 수집'; then
+      echo "못 올린 커밋에 맥 수집 외 커밋이 있어 올리지 않음"
+    else
+      git pull -q --rebase && git push -q && echo "올림" || { git rebase --abort 2>/dev/null; echo "올리기 실패, 다음 실행에서 다시"; }
+    fi
   fi
 } >> logs/mac_export.log 2>&1
