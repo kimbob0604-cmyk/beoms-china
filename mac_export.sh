@@ -3,8 +3,24 @@
 # inputs/*.csv 로 저장소에 올린다. 클라우드 수집은 웹이 막히면 이 파일을 읽는다.
 cd "$HOME/Beom's China" || exit 1
 mkdir -p logs
+
+# 망이 없으면 바로 실패하지 않고 대상 이름 조회가 될 때까지 기다린다. 30초 간격 60번(약 30분)이 지나면 그대로 진행.
+wait_net() {
+  local py=${NET_PY:-/opt/homebrew/bin/python3.14} tries=0 result="성공"
+  [[ -x $py ]] || py=.venv/bin/python
+  while ! "$py" -c 'import socket, sys; [socket.getaddrinfo(h, 443) for h in sys.argv[1:]]' "$@" >/dev/null 2>&1; do
+    (( tries == 0 )) && echo "망 대기 시작 $(date '+%F %T'): $*"
+    (( tries >= 60 )) && { result="상한 지남, 그대로 진행"; break; }
+    sleep 30
+    (( tries += 1 ))
+  done
+  (( tries > 0 )) && echo "망 대기 끝 $(date '+%F %T'): $result (재시도 ${tries}번)"
+  return 0
+}
+
 {
   echo "=== $(date '+%F %T')"
+  wait_net xt.yangzhu.vip www.xmsyj.moa.gov.cn github.com
   .venv/bin/python collect_hog.py --export
   .venv/bin/python collect_moa.py --export
   git add inputs/hog_daily.csv inputs/moa_weekly.csv
