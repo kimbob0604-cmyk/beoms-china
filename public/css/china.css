@@ -138,9 +138,16 @@ a.lnk { text-decoration: underline; text-underline-offset: 2px; }
 .foot { color: var(--muted); font-size: 12px; margin-top: 18px; line-height: 1.7; }
 
 @media (max-width: 900px) {
-  .top { padding: 10px 16px; gap: 12px; } main { padding: 14px 16px 32px; } .grid2, .grid3 { grid-template-columns: 1fr; }
-  .cond .ev { display: none; } .regime { grid-template-columns: 60px 1fr 1fr; }
+  .top { padding: 10px 16px; gap: 12px; } main { padding: 14px 16px 32px; } .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .cond .ev { display: none; }
+  /* 휴대폰: 긴 값은 다음 줄로 내리고, 두 칸 표는 줄바꿈 */
+  .cond { flex-wrap: wrap; } .cond .val { white-space: normal; min-width: 0; padding-left: 17px; }
+  #flow .tbl td { white-space: normal; }
+  .lkrow { overflow-x: auto; }
+  .scroll-x > .tbl td.l { min-width: 160px; } .regime { grid-template-columns: 60px 1fr 1fr; }
 }
+/* 아주 좁은 화면: 첫 화면 신호표 머리말 줄바꿈 */
+@media (max-width: 360px) { .tbl th, .tbl td.l { white-space: normal; } .tbl td, .tbl th { padding-left: 4px; padding-right: 4px; } }
 
 /* 3단계: z-점수 막대 · 나라 칩 · 행사가별 미결제 막대 */
 .zbar { position: relative; display: inline-block; width: 120px; height: 6px; border-radius: 3px; background: var(--chip); vertical-align: middle; margin: 0 8px; }
@@ -183,7 +190,7 @@ a.lnk { text-decoration: underline; text-underline-offset: 2px; }
 .regime { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .regime span { background: var(--chip); border-radius: 10px; padding: 6px 12px; font-size: 13px; } .regime small { color: var(--sub); }
 .pk { border-top: 1px solid var(--line); padding: 10px 0; } .pk:first-of-type { border-top: 0; }
-.pk-b { display: grid; grid-template-columns: 260px 1fr; gap: 12px; align-items: start; } @media (max-width: 760px) { .pk-b { grid-template-columns: 1fr; } }
+.pk-b { display: grid; grid-template-columns: 260px 1fr; gap: 12px; align-items: start; } @media (max-width: 760px) { .pk-b { grid-template-columns: minmax(0, 1fr); } }
 .pk .lk { width: 13px; } .pk .lk i { width: 9px; }
 
 /* 중화권 마감 (close.html) */
