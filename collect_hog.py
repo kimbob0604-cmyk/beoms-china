@@ -71,7 +71,7 @@ def main():
     import akshare as ak
     c = store.connect()
     c.execute('CREATE TABLE IF NOT EXISTS blob (key TEXT PRIMARY KEY, date TEXT, json TEXT)')
-    n, bad = 0, []
+    n, bad, why = 0, [], []
 
     def job(name, fn):
         nonlocal n
@@ -79,6 +79,7 @@ def main():
             n += fn()
         except Exception as e:
             bad.append(f'{name} {type(e).__name__}')
+            why.append(f'{name} — {type(e).__name__}: {str(e)[:100]}')
             print(f'hog: {name} 실패 — {type(e).__name__}: {str(e)[:100]}')
 
     job('외삼원', lambda: store.put(c, 'hog:spot', rows(ak.futures_hog_core(symbol='外三元'), 'date', 'value'), name='생돈 현물가 (외삼원)', unit='위안/kg', **M))
@@ -145,6 +146,10 @@ def main():
     c.commit()
     store.log(c, 'hog', not bad, f'{n}행' + (f', 실패: {", ".join(bad)}' if bad else ''))
     print(f'hog: {n}행 · 실패 {bad or "없음"}')
+    if why:      # 로그 끝에서 사유가 보이게 종료 직전에 다시 찍는다
+        print(f'hog: 실패 하위 작업 {len(why)}개 (종료 코드 {0 if len(bad) < 3 else 1})')
+        for w in why:
+            print(f'hog:   - {w}')
     return 0 if len(bad) < 3 else 1
 
 
