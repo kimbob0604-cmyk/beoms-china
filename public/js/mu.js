@@ -1,16 +1,15 @@
-// Beom's China 공통: 머리(탭)·테마·숫자 포맷·용도 배지·작은 선 그림
+// Beom's Macro 중국 화면 공통: 머리(탭)·테마·숫자 포맷·용도 배지·작은 선 그림
 const MU = (() => {
-  const TABS = [['index.html', '오늘', 'today'], ['growth.html', '성장', 'growth'], ['price.html', '물가·디플레', 'price'], ['hog.html', '돼지 사이클', 'hog'], ['credit.html', '신용·정책', 'credit'], ['property.html', '부동산', 'property'], ['external.html', '대외·원자재', 'external'], ['market.html', '시장', 'market'], ['pairs.html', '페어·상관', 'pairs'], ['close.html', '중화권 마감', 'close']];
-  const SOON = [];
   const USE = { '돼지': 'timing', '물가': 'weight', '시장': 'sector', '성장': 'flow', '신용': 'weight', '부동산': 'timing', '대외': 'sector', '마감': 'sector' };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function shell(active) {
     const h = document.createElement('header');
     h.className = 'top';
-    h.innerHTML = `<div class="brand">Beom's China</div><nav class="tabs">${TABS.map(([u, n, id]) => `<a class="tab${id === active ? ' on' : ''}" href="${u}">${n}</a>`).join('')}${SOON.map(n => `<span class="tab off" title="다음 단계에서 추가">${n}</span>`).join('')}</nav>
+    h.innerHTML = `<a class="brand" href="${NAV.home('china')}">Beom's Macro</a>${NAV.html('china', active)}
       <div class="top-right"><span id="built"></span><button id="theme" class="icon-btn" aria-label="다크 모드 전환" title="다크 모드 전환">◐</button></div>`;
     document.body.prepend(h);
+    NAV.reveal(h);
     document.getElementById('theme').onclick = () => {
       const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
       const next = cur === 'dark' ? 'light' : 'dark';
@@ -41,7 +40,7 @@ const MU = (() => {
       return new Promise(resolve => {
         const box = document.createElement('div');
         box.className = 'lock';
-        box.innerHTML = `<form class="card"><h2>Beom's China</h2><p class="sub">암호를 넣으면 이 기기에 기억한다.</p><input type="password" id="lock-pw" autocomplete="current-password" placeholder="암호" autofocus><button class="btn" type="submit">열기</button><p class="small down" id="lock-msg"></p></form>`;
+        box.innerHTML = `<form class="card"><h2>Beom's Macro 중국</h2><p class="sub">암호를 넣으면 이 기기에 기억한다.</p><input type="password" id="lock-pw" autocomplete="current-password" placeholder="암호" autofocus><button class="btn" type="submit">열기</button><p class="small down" id="lock-msg"></p></form>`;
         document.body.appendChild(box);
         box.querySelector('form').onsubmit = async ev => {
           ev.preventDefault();
@@ -51,6 +50,7 @@ const MU = (() => {
           const k = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: lock.iter }, base, { name: 'AES-GCM', length: 256 }, true, ['decrypt']);
           if (!(await ok(k))) { msg.textContent = '암호가 맞지 않는다.'; return; }
           try { localStorage.setItem(id, btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw', k))))); } catch (e) {}
+          await NAV.shareKey('china', box.querySelector('#lock-pw').value);
           box.remove();
           resolve(k);
         };
