@@ -79,6 +79,10 @@ jobs:
       - name: DB 올리기
         if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
         run: python3 sync.py push
+      # 코드 시험(tests/)이 깨진 채로는 배포하지 않는다. DB 올리기 뒤라 모은 값은 남고, 사이트는 앞 배포본이 유지된다
+      - name: 코드 시험
+        if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
+        run: python3 -m unittest discover -s tests
       - name: 데이터를 잠가 배포본 만들기
         if: ${{ !inputs.dry && steps.fresh.outputs.skip != 'true' }}
         run: python3 site_crypt.py _site
