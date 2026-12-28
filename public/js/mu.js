@@ -42,6 +42,7 @@ const MU = (() => {
         box.className = 'lock';
         box.innerHTML = `<form class="card"><h2>Beom's Macro 중국</h2><p class="sub">암호를 넣으면 이 기기에 기억한다.</p><input type="password" id="lock-pw" autocomplete="current-password" placeholder="암호" autofocus><button class="btn" type="submit">열기</button><p class="small down" id="lock-msg"></p></form>`;
         document.body.appendChild(box);
+        if (waitEl) waitEl.hidden = true;        // 암호를 넣는 동안은 '불러오는 중'을 감춘다
         box.querySelector('form').onsubmit = async ev => {
           ev.preventDefault();
           const msg = box.querySelector('#lock-msg');
@@ -58,13 +59,38 @@ const MU = (() => {
     })();
     return keyP;
   }
+  // 기다리는 동안: 바로 '불러오는 중', 10초 넘으면 '응답이 늦다'와 다시 시도. 요청은 30초에 끊는다 (2026-12-29)
+  const SLOW_MS = 10000, GIVE_UP_MS = 30000;
+  let waitEl = null, waitN = 0, waitT = null;
+  const waitOn = () => {
+    waitN++;
+    const m = document.querySelector('main');
+    if (waitEl || !m) return;
+    waitEl = document.createElement('div');
+    waitEl.className = 'alert wait';
+    waitEl.setAttribute('role', 'status');
+    waitEl.textContent = '데이터를 불러오는 중…';
+    m.prepend(waitEl);
+    waitT = setTimeout(() => { if (waitEl) waitEl.innerHTML = '응답이 늦다. 계속 기다리는 중… <button class="btn" type="button" onclick="location.reload()">다시 시도</button>'; }, SLOW_MS);
+  };
+  const waitOff = () => { if (--waitN > 0) return; waitN = 0; clearTimeout(waitT); if (waitEl) waitEl.remove(); waitEl = null; };
   const get = async name => {
-    const k = await unlock();
-    const r = await fetch(`data/${name}${k ? '.enc' : ''}?t=${stamp()}`);
-    if (!r.ok) throw new Error(`${name} ${r.status}`);
-    if (!k) return r.json();
-    const b = new Uint8Array(await r.arrayBuffer());
-    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12))));
+    waitOn();
+    const ctl = new AbortController();
+    let timer;
+    try {
+      const k = await unlock();
+      if (waitEl) waitEl.hidden = false;
+      timer = setTimeout(() => ctl.abort(), GIVE_UP_MS);      // 암호를 넣는 시간은 세지 않는다
+      const r = await fetch(`data/${name}${k ? '.enc' : ''}?t=${stamp()}`, { signal: ctl.signal });
+      if (!r.ok) throw new Error(`${name} ${r.status}`);
+      if (!k) return await r.json();
+      const b = new Uint8Array(await r.arrayBuffer());
+      return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12))));
+    } catch (e) {
+      if (e.name === 'AbortError') throw new Error(`${name} 응답 없음(${GIVE_UP_MS / 1000}초)`);
+      throw e;
+    } finally { clearTimeout(timer); waitOff(); }
   };
 
   const num = (v, d = 2) => v == null ? '–' : Number(v).toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -112,6 +138,6 @@ const MU = (() => {
     return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="1.4"/></svg>`;
   }
   const pos = p => p == null ? '' : `<span class="pos" title="52주 위치 ${p}%"><i style="left:${p}%"></i></span>`;
-  const fail = e => { const m = document.querySelector('main'); m.insertAdjacentHTML('afterbegin', `<div class="alert">데이터를 불러오지 못했다: ${esc(e.message)} — <code>python3 run_daily.py</code> 를 먼저 실행.</div>`); console.error(e); };
+  const fail = e => { const m = document.querySelector('main'); if (m && !m.querySelector('.alert.failed')) m.insertAdjacentHTML('afterbegin', `<div class="alert failed" role="alert">데이터를 불러오지 못했다${/응답 없음/.test(e.message) ? '(응답 없음)' : ''}. 아래 내용은 비어 있을 수 있다. <button class="btn" type="button" onclick="location.reload()">다시 시도</button></div>`); console.error('데이터 받기 실패:', e); };
   return { md, shell, built, get, num, chg, sgn, use, asof, days, spark, pos, esc, fail, pm, gauge, parts, evidence, zbar };
 })();
